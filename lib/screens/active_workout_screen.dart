@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../models/exercise.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/exercise_card_widget.dart';
@@ -195,7 +193,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
             ),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              value: category,
+              initialValue: category,
               decoration: const InputDecoration(labelText: 'Muscle Group'),
               items: ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Cardio', 'General']
                   .map((c) => DropdownMenuItem(value: c, child: Text(c)))
