@@ -1,0 +1,70 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gym_book/models/exercise.dart';
+import 'package:gym_book/models/workout.dart';
+import 'package:gym_book/models/workout_set.dart';
+
+void main() {
+  test('Workout model calculations for volume and duration', () {
+    final now = DateTime.now();
+    final set1 = WorkoutSet(
+      id: '1',
+      workoutId: 'w1',
+      exerciseId: 'e1',
+      setOrder: 1,
+      weight: 50.0,
+      reps: 10,
+      createdAt: now,
+    );
+    final set2 = WorkoutSet(
+      id: '2',
+      workoutId: 'w1',
+      exerciseId: 'e1',
+      setOrder: 2,
+      weight: 60.0,
+      reps: 8,
+      createdAt: now,
+    );
+    final warmup = WorkoutSet(
+      id: '3',
+      workoutId: 'w1',
+      exerciseId: 'e1',
+      setOrder: 0,
+      weight: 20.0,
+      reps: 15,
+      isWarmup: true,
+      createdAt: now,
+    );
+
+    final workout = Workout(
+      id: 'w1',
+      title: 'Leg Day',
+      startTime: now.subtract(const Duration(minutes: 45)),
+      endTime: now,
+      sets: [warmup, set1, set2],
+    );
+
+    // Warmup sets excluded from volume calculation
+    expect(workout.totalVolume, 50.0 * 10 + 60.0 * 8); // 500 + 480 = 980
+    expect(workout.totalCompletedSets, 2);
+    expect(workout.durationInMinutes, 45);
+  });
+
+  test('Exercise serialization and copyWith', () {
+    final ex = Exercise(
+      id: 'e1',
+      name: 'Seated Leg Curl',
+      category: 'Legs',
+      machineSettings: 'Seat 3 Knee 14.5 Feet 4',
+      createdAt: DateTime.now(),
+    );
+
+    final map = ex.toMap();
+    final reconstructed = Exercise.fromMap(map);
+    expect(reconstructed.name, 'Seated Leg Curl');
+    expect(reconstructed.machineSettings, 'Seat 3 Knee 14.5 Feet 4');
+    expect(reconstructed.category, 'Legs');
+
+    final updated = ex.copyWith(machineSettings: 'Seat 4 Knee 15 Feet 4');
+    expect(updated.machineSettings, 'Seat 4 Knee 15 Feet 4');
+  });
+}

@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import '../database/db_helper.dart';
+import '../services/drive_sync_service.dart';
+import '../services/workout_provider.dart';
+import '../theme/app_theme.dart';
+
+class SyncBackupScreen extends StatefulWidget {
+  const SyncBackupScreen({super.key});
+
+  @override
+  State<SyncBackupScreen> createState() => _SyncBackupScreenState();
+}
+
+class _SyncBackupScreenState extends State<SyncBackupScreen> {
+  final DriveSyncService _driveService = DriveSyncService();
+  String? _lastSyncTime;
+  bool _isSyncing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initDrive();
+  }
+
+  Future<void> _initDrive() async {
+    final timeStr = await _driveService.getLastSyncTime();
+    if (mounted) {
+      setState(() {
+        _lastSyncTime = timeStr;
+      });
+    }
+  }
+
+  Future<void> _backupToDrive() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isSyncing = true);
+    final success = await _driveService.backupToGoogleDrive();
+    final timeStr = await _driveService.getLastSyncTime();
+    if (mounted) {
+      setState(() {
+        _isSyncing = false;
+        _lastSyncTime = timeStr;
+      });
+      if (success) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Backup ready! Select Google Drive to save to your cloud storage.'),
+            backgroundColor: AppTheme.accentGreen,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _restoreFromDrive() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<WorkoutProvider>();
+
+    setState(() => _isSyncing = true);
+    final success = await _driveService.restoreFromGoogleDrive();
+    if (success) {
+      await provider.loadWorkouts();
+      await provider.loadExercises();
+    }
+    final timeStr = await _driveService.getLastSyncTime();
+    if (mounted) {
+      setState(() {
+        _isSyncing = false;
+        _lastSyncTime = timeStr;
+      });
+      if (success) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Database restored successfully!'),
+            backgroundColor: AppTheme.accentGreen,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<WorkoutProvider>();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Google Drive & Settings'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // Google Drive Card
+          Card(
+            color: AppTheme.surfaceBg,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.cardBg,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.cloud_sync, color: AppTheme.accentGreen, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Google Drive Backup',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              'Sync your workouts and settings to Google Drive',
+                              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  if (_lastSyncTime != null) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.check_circle_outline, size: 14, color: AppTheme.accentGreen),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Last Backup: ${DateFormat('dd MMM yyyy, HH:mm').format(DateTime.parse(_lastSyncTime!))}',
+                            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: _isSyncing ? null : _backupToDrive,
+                          icon: _isSyncing
+                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.cloud_upload_outlined, size: 18),
+                          label: const Text('Backup to Drive'),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isSyncing ? null : _restoreFromDrive,
+                          icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                          label: const Text('Restore Backup'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // App Preferences Card
+          Card(
+            color: AppTheme.surfaceBg,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'GYM PREFERENCES',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted, letterSpacing: 0.8),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Weight Unit
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Weight Unit', style: TextStyle(fontWeight: FontWeight.w600)),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'kg', label: Text('KG')),
+                          ButtonSegment(value: 'lbs', label: Text('LBS')),
+                        ],
+                        selected: {provider.weightUnit},
+                        onSelectionChanged: (set) {
+                          provider.updateSettings(weightUnit: set.first);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Default Rest Timer
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Default Rest Timer', style: TextStyle(fontWeight: FontWeight.w600)),
+                      DropdownButton<int>(
+                        value: provider.defaultRestDuration,
+                        dropdownColor: AppTheme.cardBg,
+                        items: const [
+                          DropdownMenuItem(value: 60, child: Text('60 sec')),
+                          DropdownMenuItem(value: 90, child: Text('90 sec')),
+                          DropdownMenuItem(value: 120, child: Text('2 min')),
+                          DropdownMenuItem(value: 180, child: Text('3 min')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            provider.updateSettings(defaultRestDuration: val);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
+                  // Auto Start Rest Timer
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Auto-start rest timer on set complete', style: TextStyle(fontSize: 14)),
+                    value: provider.autoStartRestTimer,
+                    activeTrackColor: AppTheme.accentGreen,
+                    onChanged: (val) => provider.updateSettings(autoStartRestTimer: val),
+                  ),
+
+                  // Vibration on finish
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Vibrate when rest timer finishes', style: TextStyle(fontSize: 14)),
+                    value: provider.vibrateOnTimerEnd,
+                    activeTrackColor: AppTheme.accentGreen,
+                    onChanged: (val) => provider.updateSettings(vibrateOnTimerEnd: val),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Danger Zone / Clear Data
+          OutlinedButton.icon(
+            onPressed: () {
+              final nav = Navigator.of(context);
+              final prov = context.read<WorkoutProvider>();
+
+              showDialog(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: AppTheme.surfaceBg,
+                  title: const Text('Reset All Data?'),
+                  content: const Text('This will wipe all custom workouts and restore default exercise templates.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                    ElevatedButton(
+                      onPressed: () async {
+                        await DBHelper.instance.clearAllData();
+                        await prov.loadWorkouts();
+                        await prov.loadExercises();
+                        nav.pop();
+                      },
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                      child: const Text('Reset Database'),
+                    ),
+                  ],
+                ),
+              );
+            },
+            icon: const Icon(Icons.delete_forever, color: Colors.redAccent, size: 18),
+            label: const Text('Reset Database to Defaults', style: TextStyle(color: Colors.redAccent)),
+            style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+  }
+}

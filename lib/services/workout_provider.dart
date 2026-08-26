@@ -1,0 +1,364 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
+import '../models/exercise.dart';
+import '../models/workout.dart';
+import '../models/workout_set.dart';
+import '../database/db_helper.dart';
+
+class WorkoutProvider extends ChangeNotifier {
+  static const _uuid = Uuid();
+  final DBHelper _dbHelper = DBHelper.instance;
+
+  // Exercises
+  List<Exercise> _exercises = [];
+  List<Exercise> get exercises => _exercises;
+
+  // Workouts History
+  List<Workout> _workouts = [];
+  List<Workout> get workouts => _workouts;
+
+  // Active Workout Session
+  Workout? _activeWorkout;
+  Workout? get activeWorkout => _activeWorkout;
+  bool get isWorkoutActive => _activeWorkout != null;
+
+  // List of exercises in current workout
+  List<Exercise> _activeExercises = [];
+  List<Exercise> get activeExercises => _activeExercises;
+
+  // Previous sets cache: exerciseId -> List<WorkoutSet>
+  final Map<String, List<WorkoutSet>> _previousSetsCache = {};
+  Map<String, List<WorkoutSet>> get previousSetsCache => _previousSetsCache;
+
+  // Rest Timer
+  Timer? _restTimer;
+  int _restTimerRemaining = 0;
+  int _restTimerTotal = 90;
+  bool _isTimerRunning = false;
+
+  int get restTimerRemaining => _restTimerRemaining;
+  int get restTimerTotal => _restTimerTotal;
+  bool get isTimerRunning => _isTimerRunning;
+
+  // User Settings
+  String _weightUnit = 'kg';
+  int _defaultRestDuration = 90;
+  bool _autoStartRestTimer = true;
+  bool _vibrateOnTimerEnd = true;
+
+  String get weightUnit => _weightUnit;
+  int get defaultRestDuration => _defaultRestDuration;
+  bool get autoStartRestTimer => _autoStartRestTimer;
+  bool get vibrateOnTimerEnd => _vibrateOnTimerEnd;
+
+  // Initialization
+  Future<void> init() async {
+    await loadSettings();
+    await loadExercises();
+    await loadWorkouts();
+  }
+
+  Future<void> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    _weightUnit = prefs.getString('weight_unit') ?? 'kg';
+    _defaultRestDuration = prefs.getInt('default_rest_duration') ?? 90;
+    _autoStartRestTimer = prefs.getBool('auto_start_rest_timer') ?? true;
+    _vibrateOnTimerEnd = prefs.getBool('vibrate_on_timer_end') ?? true;
+    notifyListeners();
+  }
+
+  Future<void> updateSettings({
+    String? weightUnit,
+    int? defaultRestDuration,
+    bool? autoStartRestTimer,
+    bool? vibrateOnTimerEnd,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (weightUnit != null) {
+      _weightUnit = weightUnit;
+      await prefs.setString('weight_unit', weightUnit);
+    }
+    if (defaultRestDuration != null) {
+      _defaultRestDuration = defaultRestDuration;
+      await prefs.setInt('default_rest_duration', defaultRestDuration);
+    }
+    if (autoStartRestTimer != null) {
+      _autoStartRestTimer = autoStartRestTimer;
+      await prefs.setBool('auto_start_rest_timer', autoStartRestTimer);
+    }
+    if (vibrateOnTimerEnd != null) {
+      _vibrateOnTimerEnd = vibrateOnTimerEnd;
+      await prefs.setBool('vibrate_on_timer_end', vibrateOnTimerEnd);
+    }
+    notifyListeners();
+  }
+
+  // ================= EXERCISES =================
+
+  Future<void> loadExercises() async {
+    _exercises = await _dbHelper.getExercises();
+    notifyListeners();
+  }
+
+  Future<Exercise> addExercise(String name, {String? category, String? machineSettings, String? notes}) async {
+    final exercise = Exercise(
+      id: _uuid.v4(),
+      name: name.trim(),
+      category: category ?? 'General',
+      machineSettings: machineSettings,
+      notes: notes,
+      createdAt: DateTime.now(),
+    );
+    await _dbHelper.insertExercise(exercise);
+    await loadExercises();
+    return exercise;
+  }
+
+  Future<void> updateExercise(Exercise exercise) async {
+    await _dbHelper.updateExercise(exercise);
+    await loadExercises();
+    // Also update in active exercises if present
+    final index = _activeExercises.indexWhere((e) => e.id == exercise.id);
+    if (index != -1) {
+      _activeExercises[index] = exercise;
+      notifyListeners();
+    }
+  }
+
+  Future<void> updateMachineSettings(String exerciseId, String settings) async {
+    await _dbHelper.updateMachineSettings(exerciseId, settings);
+    await loadExercises();
+    final index = _activeExercises.indexWhere((e) => e.id == exerciseId);
+    if (index != -1) {
+      _activeExercises[index] = _activeExercises[index].copyWith(machineSettings: settings);
+      notifyListeners();
+    }
+  }
+
+  // ================= WORKOUT HISTORY =================
+
+  Future<void> loadWorkouts() async {
+    _workouts = await _dbHelper.getWorkouts(limit: 50);
+    notifyListeners();
+  }
+
+  Future<void> deleteWorkout(String workoutId) async {
+    await _dbHelper.deleteWorkout(workoutId);
+    await loadWorkouts();
+  }
+
+  // ================= ACTIVE WORKOUT =================
+
+  Future<void> startWorkout({String? title}) async {
+    final now = DateTime.now();
+    _activeWorkout = Workout(
+      id: _uuid.v4(),
+      title: title ?? 'Workout',
+      startTime: now,
+      isCompleted: false,
+      sets: [],
+    );
+    _activeExercises = [];
+    _previousSetsCache.clear();
+    notifyListeners();
+  }
+
+  Future<void> addExerciseToActiveWorkout(Exercise exercise) async {
+    if (_activeWorkout == null) return;
+    if (!_activeExercises.any((e) => e.id == exercise.id)) {
+      _activeExercises.add(exercise);
+      // Fetch previous sets for this exercise to pre-populate / display
+      final prevSets = await _dbHelper.getLastSetsForExercise(
+        exercise.id,
+        excludeWorkoutId: _activeWorkout!.id,
+      );
+      _previousSetsCache[exercise.id] = prevSets;
+
+      // Add default first set
+      double defaultWeight = 20.0;
+      int defaultReps = 10;
+      if (prevSets.isNotEmpty) {
+        defaultWeight = prevSets.first.weight;
+        defaultReps = prevSets.first.reps;
+      }
+      addSetToActiveWorkout(
+        exercise.id,
+        weight: defaultWeight,
+        reps: defaultReps,
+        isCompleted: false,
+      );
+      notifyListeners();
+    }
+  }
+
+  void removeExerciseFromActiveWorkout(String exerciseId) {
+    if (_activeWorkout == null) return;
+    _activeExercises.removeWhere((e) => e.id == exerciseId);
+    final updatedSets = _activeWorkout!.sets.where((s) => s.exerciseId != exerciseId).toList();
+    _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+    notifyListeners();
+  }
+
+  void addSetToActiveWorkout(
+    String exerciseId, {
+    double? weight,
+    int? reps,
+    String? note,
+    bool isWarmup = false,
+    bool isCompleted = false,
+  }) {
+    if (_activeWorkout == null) return;
+
+    final existingSetsForEx = _activeWorkout!.sets.where((s) => s.exerciseId == exerciseId).toList();
+    final nextOrder = existingSetsForEx.length + 1;
+
+    // Inherit weight & reps from previous set if not provided
+    double w = weight ?? (existingSetsForEx.isNotEmpty ? existingSetsForEx.last.weight : 20.0);
+    int r = reps ?? (existingSetsForEx.isNotEmpty ? existingSetsForEx.last.reps : 10);
+
+    final newSet = WorkoutSet(
+      id: _uuid.v4(),
+      workoutId: _activeWorkout!.id,
+      exerciseId: exerciseId,
+      setOrder: nextOrder,
+      weight: w,
+      reps: r,
+      isWarmup: isWarmup,
+      isCompleted: isCompleted,
+      note: note,
+      createdAt: DateTime.now(),
+    );
+
+    final updatedSets = List<WorkoutSet>.from(_activeWorkout!.sets)..add(newSet);
+    _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+    notifyListeners();
+  }
+
+  void updateSet(
+    String setId, {
+    double? weight,
+    int? reps,
+    String? note,
+    bool? isWarmup,
+    bool? isCompleted,
+    double? rpe,
+  }) {
+    if (_activeWorkout == null) return;
+
+    final updatedSets = _activeWorkout!.sets.map((set) {
+      if (set.id == setId) {
+        final wasCompleted = set.isCompleted;
+        final updated = set.copyWith(
+          weight: weight ?? set.weight,
+          reps: reps ?? set.reps,
+          note: note,
+          isWarmup: isWarmup ?? set.isWarmup,
+          isCompleted: isCompleted ?? set.isCompleted,
+          rpe: rpe ?? set.rpe,
+        );
+
+        // Auto-start rest timer if set was marked completed
+        if (_autoStartRestTimer && isCompleted == true && !wasCompleted) {
+          startRestTimer(_defaultRestDuration);
+        }
+
+        return updated;
+      }
+      return set;
+    }).toList();
+
+    _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+    notifyListeners();
+  }
+
+  void deleteSet(String setId) {
+    if (_activeWorkout == null) return;
+    final updatedSets = _activeWorkout!.sets.where((s) => s.id != setId).toList();
+    _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+    notifyListeners();
+  }
+
+  Future<void> finishWorkout({String? workoutTitle, String? notes}) async {
+    if (_activeWorkout == null) return;
+
+    // Filter to only completed sets or save all
+    final completedSets = _activeWorkout!.sets.where((s) => s.isCompleted).toList();
+    final setsToSave = completedSets.isNotEmpty ? completedSets : _activeWorkout!.sets;
+
+    if (setsToSave.isNotEmpty) {
+      final finishedWorkout = _activeWorkout!.copyWith(
+        title: workoutTitle ?? _activeWorkout!.title,
+        endTime: DateTime.now(),
+        notes: notes,
+        isCompleted: true,
+        sets: setsToSave,
+      );
+
+      await _dbHelper.insertWorkout(finishedWorkout);
+      await loadWorkouts();
+    }
+
+    _activeWorkout = null;
+    _activeExercises = [];
+    _previousSetsCache.clear();
+    stopRestTimer();
+    notifyListeners();
+  }
+
+  void cancelWorkout() {
+    _activeWorkout = null;
+    _activeExercises = [];
+    _previousSetsCache.clear();
+    stopRestTimer();
+    notifyListeners();
+  }
+
+  // ================= REST TIMER =================
+
+  void startRestTimer([int durationSeconds = 90]) {
+    _restTimer?.cancel();
+    _restTimerTotal = durationSeconds;
+    _restTimerRemaining = durationSeconds;
+    _isTimerRunning = true;
+    notifyListeners();
+
+    _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (_restTimerRemaining > 0) {
+        _restTimerRemaining--;
+        notifyListeners();
+      } else {
+        stopRestTimer();
+        _onTimerFinished();
+      }
+    });
+  }
+
+  void addTimerSeconds(int seconds) {
+    _restTimerRemaining += seconds;
+    _restTimerTotal += seconds;
+    notifyListeners();
+  }
+
+  void stopRestTimer() {
+    _restTimer?.cancel();
+    _restTimer = null;
+    _isTimerRunning = false;
+    _restTimerRemaining = 0;
+    notifyListeners();
+  }
+
+  void _onTimerFinished() {
+    if (_vibrateOnTimerEnd) {
+      HapticFeedback.heavyImpact();
+    }
+  }
+
+  @override
+  void dispose() {
+    _restTimer?.cancel();
+    super.dispose();
+  }
+}
