@@ -20,26 +20,30 @@ class DriveSyncService {
     await prefs.setString(_prefLastSyncKey, time.toIso8601String());
   }
 
-  /// Backup database to Google Drive / Share Sheet
+  /// Backup database to Google Drive / Share Sheet with ISO timestamp for chronological sorting
   Future<bool> backupToGoogleDrive() async {
     try {
+      final now = DateTime.now();
+      final timestampPrefix = DateFormat('yyyy-MM-dd_HH-mm-ss').format(now);
+      final humanDateStr = DateFormat('yyyy-MM-dd HH:mm').format(now);
+
       final data = await DBHelper.instance.exportAllToJson();
       final jsonString = const JsonEncoder.withIndent('  ').convert(data);
 
       final tempDir = await getTemporaryDirectory();
-      final dateStr = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final file = File('${tempDir.path}/gym_book_backup_$dateStr.json');
+      // Leading ISO-8601 timestamp enables natural alphabetical/chronological sorting in Google Drive
+      final file = File('${tempDir.path}/${timestampPrefix}_gym_book_backup.json');
       await file.writeAsString(jsonString);
 
       // Launch native share sheet with Google Drive / Files support
       final result = await Share.shareXFiles(
         [XFile(file.path)],
-        text: 'GymBook Database Backup ($dateStr)',
-        subject: 'GymBook Google Drive Backup',
+        text: 'GymBook Database Backup ($humanDateStr)',
+        subject: 'GymBook Google Drive Backup ($timestampPrefix)',
       );
 
       if (result.status == ShareResultStatus.success || result.status == ShareResultStatus.dismissed) {
-        await _setLastSyncTime(DateTime.now());
+        await _setLastSyncTime(now);
         return true;
       }
       return false;
