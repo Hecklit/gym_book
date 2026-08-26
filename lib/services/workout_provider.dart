@@ -166,6 +166,68 @@ class WorkoutProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Start a new live workout session cloned from a past workout.
+  /// All exercises, sets, weights, and reps are copied over with uncompleted checkmarks.
+  Future<void> startWorkoutFromPrevious(Workout previousWorkout, {String? title}) async {
+    final now = DateTime.now();
+    final newWorkoutId = _uuid.v4();
+
+    // 1. Identify all distinct exercises in the previous workout
+    final exerciseIds = <String>{};
+    for (final s in previousWorkout.sets) {
+      exerciseIds.add(s.exerciseId);
+    }
+
+    final List<Exercise> copiedExercises = [];
+    for (final exId in exerciseIds) {
+      Exercise? ex = _exercises.firstWhere(
+        (e) => e.id == exId,
+        orElse: () => Exercise(id: exId, name: 'Exercise', createdAt: now),
+      );
+      if (ex.name == 'Exercise') {
+        final fetched = await _dbHelper.getExerciseById(exId);
+        if (fetched != null) ex = fetched;
+      }
+      copiedExercises.add(ex);
+    }
+
+    // 2. Clone all sets with fresh IDs, uncompleted state, preserving targets
+    final List<WorkoutSet> newSets = [];
+    for (final oldSet in previousWorkout.sets) {
+      newSets.add(WorkoutSet(
+        id: _uuid.v4(),
+        workoutId: newWorkoutId,
+        exerciseId: oldSet.exerciseId,
+        setOrder: oldSet.setOrder,
+        weight: oldSet.weight,
+        reps: oldSet.reps,
+        isWarmup: oldSet.isWarmup,
+        isCompleted: false, // Ready to be performed and logged!
+        note: oldSet.note,
+        rpe: oldSet.rpe,
+        createdAt: now,
+      ));
+    }
+
+    // 3. Cache previous sets for direct reference and glance
+    _previousSetsCache.clear();
+    for (final ex in copiedExercises) {
+      final prevSets = previousWorkout.sets.where((s) => s.exerciseId == ex.id).toList();
+      _previousSetsCache[ex.id] = prevSets;
+    }
+
+    _activeExercises = copiedExercises;
+    _activeWorkout = Workout(
+      id: newWorkoutId,
+      title: title ?? previousWorkout.title ?? 'Workout',
+      startTime: now,
+      isCompleted: false,
+      sets: newSets,
+    );
+
+    notifyListeners();
+  }
+
   Future<void> addExerciseToActiveWorkout(Exercise exercise) async {
     if (_activeWorkout == null) return;
     if (!_activeExercises.any((e) => e.id == exercise.id)) {

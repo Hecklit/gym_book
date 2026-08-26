@@ -1,12 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/workout.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
+import 'active_workout_screen.dart';
 import 'workout_detail_screen.dart';
 
 class WorkoutHistoryScreen extends StatelessWidget {
   const WorkoutHistoryScreen({super.key});
+
+  void _repeatWorkout(BuildContext context, Workout workout) {
+    final provider = context.read<WorkoutProvider>();
+
+    if (provider.isWorkoutActive) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.surfaceBg,
+          title: const Text('Workout In Progress'),
+          content: const Text(
+            'You already have an active workout. Starting this workout will replace your current unfinished session. Proceed?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await provider.startWorkoutFromPrevious(workout);
+                if (context.mounted) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+              child: const Text('Start New Session'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      provider.startWorkoutFromPrevious(workout);
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,9 +113,21 @@ class WorkoutHistoryScreen extends StatelessWidget {
                                 workout.title ?? 'Workout',
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
                               ),
-                              Text(
-                                dateStr,
-                                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                              Row(
+                                children: [
+                                  Text(
+                                    dateStr,
+                                    style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                    icon: const Icon(Icons.replay_rounded, color: AppTheme.accentGreen, size: 20),
+                                    tooltip: 'Repeat this workout',
+                                    onPressed: () => _repeatWorkout(context, workout),
+                                  ),
+                                ],
                               ),
                             ],
                           ),

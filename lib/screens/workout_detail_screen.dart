@@ -6,11 +6,52 @@ import '../models/workout.dart';
 import '../models/workout_set.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
+import 'active_workout_screen.dart';
 
 class WorkoutDetailScreen extends StatelessWidget {
   final Workout workout;
 
   const WorkoutDetailScreen({super.key, required this.workout});
+
+  void _repeatWorkout(BuildContext context) {
+    final provider = context.read<WorkoutProvider>();
+
+    if (provider.isWorkoutActive) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.surfaceBg,
+          title: const Text('Workout In Progress'),
+          content: const Text(
+            'You already have an active workout session. Starting this workout will replace your current unfinished workout. Proceed?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await provider.startWorkoutFromPrevious(workout);
+                if (context.mounted) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+              child: const Text('Start New Session'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      provider.startWorkoutFromPrevious(workout);
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +72,11 @@ class WorkoutDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(workout.title ?? 'Workout Details'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.replay, color: AppTheme.accentGreen),
+            tooltip: 'Repeat This Workout',
+            onPressed: () => _repeatWorkout(context),
+          ),
           IconButton(
             icon: const Icon(Icons.copy, size: 20),
             tooltip: 'Copy as Markdown Note',
@@ -88,6 +134,25 @@ class WorkoutDetailScreen extends StatelessWidget {
             },
           ),
         ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: const BoxDecoration(
+          color: AppTheme.surfaceBg,
+          border: Border(top: BorderSide(color: AppTheme.cardBorder)),
+        ),
+        child: SafeArea(
+          child: ElevatedButton.icon(
+            onPressed: () => _repeatWorkout(context),
+            icon: const Icon(Icons.replay_rounded, size: 20),
+            label: const Text('Repeat This Workout (Progressive Overload)'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentGreen,
+              foregroundColor: Colors.black,
+              minimumSize: const Size.fromHeight(48),
+            ),
+          ),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

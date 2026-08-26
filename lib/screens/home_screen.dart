@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/workout.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import 'active_workout_screen.dart';
@@ -8,6 +9,46 @@ import 'workout_detail_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
+
+  void _repeatWorkout(BuildContext context, Workout workout) {
+    final provider = context.read<WorkoutProvider>();
+
+    if (provider.isWorkoutActive) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.surfaceBg,
+          title: const Text('Workout In Progress'),
+          content: const Text(
+            'You already have an active workout. Starting a new session will replace your current unfinished workout. Proceed?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await provider.startWorkoutFromPrevious(workout);
+                if (context.mounted) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+              child: const Text('Start New Session'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      provider.startWorkoutFromPrevious(workout);
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +64,8 @@ class HomeScreen extends StatelessWidget {
       final now = DateTime.now();
       return w.startTime.month == now.month && w.startTime.year == now.year;
     }).length;
+
+    final lastWorkout = workouts.isNotEmpty ? workouts.first : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -153,13 +196,29 @@ class HomeScreen extends StatelessWidget {
                         }
                       },
                       icon: const Icon(Icons.add, size: 20),
-                      label: const Text('Start Workout'),
+                      label: const Text('Start Empty Workout'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.accentGreen,
                         foregroundColor: Colors.black,
                         minimumSize: const Size.fromHeight(48),
                       ),
                     ),
+                    if (lastWorkout != null) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => _repeatWorkout(context, lastWorkout),
+                        icon: const Icon(Icons.replay_rounded, size: 18, color: AppTheme.accentGreen),
+                        label: Text(
+                          'Repeat Last: ${lastWorkout.title ?? "Workout"} (${lastWorkout.sets.length} sets)',
+                          style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppTheme.cardBorder),
+                          minimumSize: const Size.fromHeight(44),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -241,7 +300,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'Tap "Start Workout" above to begin your first session!',
+                        'Tap "Start Empty Workout" above to begin your first session!',
                         style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
                         textAlign: TextAlign.center,
                       ),
@@ -277,7 +336,17 @@ class HomeScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    trailing: const Icon(Icons.chevron_right, color: AppTheme.textMuted),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.replay_rounded, color: AppTheme.accentGreen, size: 22),
+                          tooltip: 'Repeat this workout',
+                          onPressed: () => _repeatWorkout(context, workout),
+                        ),
+                        const Icon(Icons.chevron_right, color: AppTheme.textMuted),
+                      ],
+                    ),
                     onTap: () {
                       Navigator.push(
                         context,

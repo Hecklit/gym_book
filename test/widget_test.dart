@@ -1,9 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:gym_book/models/exercise.dart';
 import 'package:gym_book/models/workout.dart';
 import 'package:gym_book/models/workout_set.dart';
+import 'package:gym_book/services/workout_provider.dart';
 
 void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
   test('Workout model calculations for volume and duration', () {
     final now = DateTime.now();
     final set1 = WorkoutSet(
@@ -66,5 +73,63 @@ void main() {
 
     final updated = ex.copyWith(machineSettings: 'Seat 4 Knee 15 Feet 4');
     expect(updated.machineSettings, 'Seat 4 Knee 15 Feet 4');
+  });
+
+  test('startWorkoutFromPrevious clones sets with uncompleted status and preserved weights/reps', () async {
+    final provider = WorkoutProvider();
+    final now = DateTime.now();
+
+    final pastWorkout = Workout(
+      id: 'past-1',
+      title: 'Heavy Legs',
+      startTime: now.subtract(const Duration(days: 2)),
+      endTime: now.subtract(const Duration(days: 2, hours: -1)),
+      sets: [
+        WorkoutSet(
+          id: 's1',
+          workoutId: 'past-1',
+          exerciseId: 'ex1',
+          setOrder: 1,
+          weight: 45.0,
+          reps: 10,
+          isCompleted: true,
+          note: 'felt easy',
+          createdAt: now,
+        ),
+        WorkoutSet(
+          id: 's2',
+          workoutId: 'past-1',
+          exerciseId: 'ex1',
+          setOrder: 2,
+          weight: 49.5,
+          reps: 5,
+          isCompleted: true,
+          note: 'not full ROM',
+          createdAt: now,
+        ),
+      ],
+    );
+
+    await provider.startWorkoutFromPrevious(pastWorkout);
+
+    expect(provider.isWorkoutActive, true);
+    expect(provider.activeWorkout!.id != 'past-1', true);
+    expect(provider.activeWorkout!.sets.length, 2);
+
+    // Verify weights and reps were preserved as targets
+    expect(provider.activeWorkout!.sets[0].weight, 45.0);
+    expect(provider.activeWorkout!.sets[0].reps, 10);
+    expect(provider.activeWorkout!.sets[0].note, 'felt easy');
+    expect(provider.activeWorkout!.sets[0].isCompleted, false); // Ready to be checked off in gym
+
+    expect(provider.activeWorkout!.sets[1].weight, 49.5);
+    expect(provider.activeWorkout!.sets[1].reps, 5);
+    expect(provider.activeWorkout!.sets[1].note, 'not full ROM');
+    expect(provider.activeWorkout!.sets[1].isCompleted, false);
+
+    // Verify progressive overload update during workout
+    provider.updateSet(provider.activeWorkout!.sets[0].id, weight: 47.5, reps: 10, isCompleted: true);
+    expect(provider.activeWorkout!.sets[0].weight, 47.5);
+    expect(provider.activeWorkout!.sets[0].isCompleted, true);
   });
 }
