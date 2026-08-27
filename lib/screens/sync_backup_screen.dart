@@ -226,13 +226,20 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
                     children: [
                       const Text('Default Rest Timer', style: TextStyle(fontWeight: FontWeight.w600)),
                       DropdownButton<int>(
-                        value: provider.defaultRestDuration,
+                        key: const ValueKey('default_rest_timer_dropdown'),
+                        value: [15, 30, 45, 60, 90, 120, 180, 300].contains(provider.defaultRestDuration)
+                            ? provider.defaultRestDuration
+                            : 90,
                         dropdownColor: AppTheme.cardBg,
                         items: const [
+                          DropdownMenuItem(value: 15, child: Text('15 sec')),
+                          DropdownMenuItem(value: 30, child: Text('30 sec')),
+                          DropdownMenuItem(value: 45, child: Text('45 sec')),
                           DropdownMenuItem(value: 60, child: Text('60 sec')),
                           DropdownMenuItem(value: 90, child: Text('90 sec')),
                           DropdownMenuItem(value: 120, child: Text('2 min')),
                           DropdownMenuItem(value: 180, child: Text('3 min')),
+                          DropdownMenuItem(value: 300, child: Text('5 min')),
                         ],
                         onChanged: (val) {
                           if (val != null) {

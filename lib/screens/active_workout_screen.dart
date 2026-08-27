@@ -155,7 +155,9 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (val) {
-              if (val == 'discard') {
+              if (val == 'rest_timer') {
+                provider.startRestTimer(provider.defaultRestDuration);
+              } else if (val == 'discard') {
                 showDialog(
                   context: context,
                   builder: (ctx) => AlertDialog(
@@ -179,6 +181,16 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
               }
             },
             itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'rest_timer',
+                child: Row(
+                  children: [
+                    const Icon(Icons.timer_outlined, color: AppTheme.accentGreen, size: 18),
+                    const SizedBox(width: 8),
+                    Text('Start Rest Timer (${provider.defaultRestDuration}s)'),
+                  ],
+                ),
+              ),
               const PopupMenuItem(
                 value: 'discard',
                 child: Row(

@@ -6,6 +6,7 @@ import 'package:gym_book/models/exercise_progress.dart';
 import 'package:gym_book/models/workout.dart';
 import 'package:gym_book/models/workout_set.dart';
 import 'package:gym_book/services/workout_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUpAll(() {
@@ -398,5 +399,57 @@ void main() {
 
     expect(fetchedW2.sets.length, 1);
     expect(fetchedW2.sets[0].weight, 110.0);
+  });
+
+  test('Default rest duration can be set to 15s or 30s and triggers correctly', () async {
+    final provider = WorkoutProvider();
+    SharedPreferences.setMockInitialValues({});
+    await provider.init();
+
+    // Default is 90s
+    expect(provider.defaultRestDuration, 90);
+
+    // Update to 15s
+    await provider.updateSettings(defaultRestDuration: 15);
+    expect(provider.defaultRestDuration, 15);
+
+    // Update to 30s
+    await provider.updateSettings(defaultRestDuration: 30);
+    expect(provider.defaultRestDuration, 30);
+
+    // Test auto-start timer on completing a set
+    await provider.startWorkout(title: 'Timer Test');
+    final ex = await provider.addExercise('Timer Exercise');
+    await provider.addExerciseToActiveWorkout(ex);
+
+    final set = provider.activeWorkout!.sets.first;
+    expect(provider.isTimerRunning, false);
+
+    // Complete the set -> should trigger rest timer with 30s
+    provider.updateSet(set.id, isCompleted: true);
+    expect(provider.isTimerRunning, true);
+    expect(provider.restTimerRemaining, 30);
+    expect(provider.restTimerTotal, 30);
+
+    // Change to 15s and trigger again
+    provider.stopRestTimer();
+    await provider.updateSettings(defaultRestDuration: 15);
+    expect(provider.defaultRestDuration, 15);
+
+    provider.startRestTimer(provider.defaultRestDuration);
+    expect(provider.isTimerRunning, true);
+    expect(provider.restTimerRemaining, 15);
+    expect(provider.restTimerTotal, 15);
+
+    // Quick add +15s
+    provider.addTimerSeconds(15);
+    expect(provider.restTimerRemaining, 30);
+
+    // Quick add +30s
+    provider.addTimerSeconds(30);
+    expect(provider.restTimerRemaining, 60);
+
+    provider.stopRestTimer();
+    expect(provider.isTimerRunning, false);
   });
 }

@@ -88,20 +88,37 @@ class RestTimerBanner extends StatelessWidget {
                   ),
                 ),
 
+                // +15s Quick Add
+                TextButton(
+                  onPressed: () => provider.addTimerSeconds(15),
+                  style: TextButton.styleFrom(
+                    backgroundColor: AppTheme.cardBg,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    minimumSize: const Size(40, 36),
+                  ),
+                  child: const Text(
+                    '+15s',
+                    style: TextStyle(color: AppTheme.accentCyan, fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
+                ),
+                const SizedBox(width: 6),
+
                 // +30s Quick Add
                 TextButton(
                   onPressed: () => provider.addTimerSeconds(30),
                   style: TextButton.styleFrom(
                     backgroundColor: AppTheme.cardBg,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    minimumSize: const Size(40, 36),
                   ),
                   child: const Text(
                     '+30s',
-                    style: TextStyle(color: AppTheme.accentCyan, fontWeight: FontWeight.bold),
+                    style: TextStyle(color: AppTheme.accentCyan, fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
 
                 // Stop / Done Button
                 IconButton.filledTonal(
