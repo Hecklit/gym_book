@@ -56,6 +56,19 @@ void main() {
     expect(workout.totalVolume, 50.0 * 10 + 60.0 * 8); // 500 + 480 = 980
     expect(workout.totalCompletedSets, 2);
     expect(workout.durationInMinutes, 45);
+    expect(workout.durationFormatted, '45min');
+
+    final workout90Min = workout.copyWith(
+      endTime: workout.startTime.add(const Duration(hours: 1, minutes: 30)),
+    );
+    expect(workout90Min.durationInMinutes, 90);
+    expect(workout90Min.durationFormatted, '1h 30min');
+
+    final workout2h = workout.copyWith(
+      endTime: workout.startTime.add(const Duration(hours: 2)),
+    );
+    expect(workout2h.durationInMinutes, 120);
+    expect(workout2h.durationFormatted, '2h');
   });
 
   test('Exercise serialization and copyWith', () {

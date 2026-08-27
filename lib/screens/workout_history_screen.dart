@@ -184,7 +184,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                     children: [
                       const Icon(Icons.timer_outlined, size: 14, color: AppTheme.textMuted),
                       const SizedBox(width: 4),
-                      Text('${workout.durationInMinutes} min', style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                      Text(workout.durationFormatted, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
                       const SizedBox(width: 12),
                       const Icon(Icons.fitness_center_outlined, size: 14, color: AppTheme.textMuted),
                       const SizedBox(width: 4),

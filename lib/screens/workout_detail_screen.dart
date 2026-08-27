@@ -224,7 +224,7 @@ class WorkoutDetailScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _MetricTile(label: 'DURATION', value: '${liveWorkout.durationInMinutes} min'),
+                    _MetricTile(label: 'DURATION', value: liveWorkout.durationFormatted),
                     _MetricTile(label: 'SETS', value: '${liveWorkout.sets.length}'),
                     _MetricTile(label: 'VOLUME', value: '${liveWorkout.totalVolume.toStringAsFixed(1)} $unit'),
                   ],

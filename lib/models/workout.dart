@@ -26,6 +26,16 @@ class Workout {
     return endTime!.difference(startTime).inMinutes;
   }
 
+  String get durationFormatted {
+    final mins = durationInMinutes;
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    if (h > 0) {
+      return m > 0 ? '${h}h ${m}min' : '${h}h';
+    }
+    return '${m}min';
+  }
+
   double get totalVolume {
     return sets.fold<double>(0, (sum, set) {
       if (set.isWarmup) return sum;

@@ -327,7 +327,7 @@ class HomeScreen extends StatelessWidget {
                       children: [
                         const SizedBox(height: 4),
                         Text(
-                          '$dateStr • ${workout.durationInMinutes} min',
+                          '$dateStr • ${workout.durationFormatted}',
                           style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                         ),
                         const SizedBox(height: 2),

@@ -155,6 +155,184 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     );
   }
 
+  String _formatDuration(Duration d) {
+    final mins = d.inMinutes;
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    if (h > 0) {
+      return m > 0 ? '${h}h ${m}min' : '${h}h';
+    }
+    return '${m}min';
+  }
+
+  Future<void> _editDuration() async {
+    final currentDuration = _endTime != null
+        ? _endTime!.difference(_startTime)
+        : (widget.workout.endTime != null
+            ? widget.workout.endTime!.difference(widget.workout.startTime)
+            : const Duration(minutes: 60));
+
+    final initialHours = currentDuration.inHours.clamp(0, 23);
+    final initialMinutes = (currentDuration.inMinutes % 60).clamp(0, 59);
+
+    final hoursCtrl = TextEditingController(text: initialHours.toString());
+    final minsCtrl = TextEditingController(text: initialMinutes.toString());
+
+    await showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final h = int.tryParse(hoursCtrl.text) ?? 0;
+          final m = int.tryParse(minsCtrl.text) ?? 0;
+          final totalMins = (h * 60 + m).clamp(1, 1440);
+          final previewEnd = _startTime.add(Duration(minutes: totalMins));
+          final timeFmt = DateFormat('HH:mm');
+
+          return AlertDialog(
+            backgroundColor: AppTheme.surfaceBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.timer_outlined, color: AppTheme.accentGreen, size: 22),
+                SizedBox(width: 8),
+                Expanded(child: Text('Edit Workout Duration')),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Specify the workout duration:',
+                    style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      // Hours Input
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Hours', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                            const SizedBox(height: 4),
+                            TextField(
+                              key: const ValueKey('edit_duration_hours_input'),
+                              controller: hoursCtrl,
+                              keyboardType: TextInputType.number,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              decoration: const InputDecoration(
+                                suffixText: 'h',
+                                contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                              ),
+                              onChanged: (_) => setDialogState(() {}),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      // Minutes Input
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Minutes', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                            const SizedBox(height: 4),
+                            TextField(
+                              key: const ValueKey('edit_duration_minutes_input'),
+                              controller: minsCtrl,
+                              keyboardType: TextInputType.number,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              decoration: const InputDecoration(
+                                suffixText: 'min',
+                                contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+                              ),
+                              onChanged: (_) => setDialogState(() {}),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Text('Quick Presets', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      (h: 0, m: 30, label: '30m'),
+                      (h: 0, m: 45, label: '45m'),
+                      (h: 1, m: 0, label: '1h'),
+                      (h: 1, m: 15, label: '1h 15m'),
+                      (h: 1, m: 30, label: '1h 30m'),
+                      (h: 1, m: 45, label: '1h 45m'),
+                      (h: 2, m: 0, label: '2h'),
+                    ].map((preset) {
+                      final isSelected = h == preset.h && m == preset.m;
+                      return ActionChip(
+                        label: Text(preset.label),
+                        backgroundColor: isSelected ? AppTheme.accentGreen.withValues(alpha: 0.2) : AppTheme.cardBg,
+                        side: BorderSide(color: isSelected ? AppTheme.accentGreen : AppTheme.cardBorder),
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          color: isSelected ? AppTheme.accentGreen : AppTheme.textSecondary,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        ),
+                        onPressed: () {
+                          hoursCtrl.text = preset.h.toString();
+                          minsCtrl.text = preset.m.toString();
+                          setDialogState(() {});
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Session: ${timeFmt.format(_startTime)} ➔ ${timeFmt.format(previewEnd)} ($totalMins min)',
+                      style: const TextStyle(fontSize: 12, color: AppTheme.accentCyan, fontWeight: FontWeight.w600),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
+              ),
+              ElevatedButton(
+                key: const ValueKey('apply_duration_button'),
+                onPressed: () {
+                  final finalH = int.tryParse(hoursCtrl.text) ?? 0;
+                  final finalM = int.tryParse(minsCtrl.text) ?? 0;
+                  final totalDuration = Duration(hours: finalH, minutes: finalM);
+                  setState(() {
+                    _endTime = _startTime.add(totalDuration);
+                  });
+                  Navigator.pop(dialogCtx);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _pickDateTime() async {
     final pickedDate = await showDatePicker(
       context: context,
@@ -170,6 +348,12 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     );
     if (pickedTime == null || !mounted) return;
 
+    final currentDuration = _endTime != null
+        ? _endTime!.difference(_startTime)
+        : (widget.workout.endTime != null
+            ? widget.workout.endTime!.difference(widget.workout.startTime)
+            : const Duration(minutes: 60));
+
     setState(() {
       _startTime = DateTime(
         pickedDate.year,
@@ -178,10 +362,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
         pickedTime.hour,
         pickedTime.minute,
       );
-      if (_endTime != null) {
-        final duration = widget.workout.endTime!.difference(widget.workout.startTime);
-        _endTime = _startTime.add(duration);
-      }
+      _endTime = _startTime.add(currentDuration);
     });
   }
 
@@ -276,6 +457,12 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     }
 
     final dateStr = DateFormat('EEE, d MMM yyyy • HH:mm').format(_startTime);
+    final currentDuration = _endTime != null
+        ? _endTime!.difference(_startTime)
+        : (widget.workout.endTime != null
+            ? widget.workout.endTime!.difference(widget.workout.startTime)
+            : const Duration(minutes: 60));
+    final durationStr = _formatDuration(currentDuration);
 
     return Scaffold(
       appBar: AppBar(
@@ -345,12 +532,54 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.calendar_today, size: 16, color: AppTheme.accentCyan),
-                            const SizedBox(width: 8),
-                            Text(dateStr, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                          ],
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Icon(Icons.calendar_today, size: 16, color: AppTheme.accentCyan),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  dateStr,
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.edit, size: 16, color: AppTheme.textMuted),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                InkWell(
+                  key: const ValueKey('edit_workout_duration_tile'),
+                  onTap: _editDuration,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const Icon(Icons.timer_outlined, size: 16, color: AppTheme.accentGreen),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Duration: $durationStr${_endTime != null ? " (ends ${DateFormat('HH:mm').format(_endTime!)})" : ""}',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         const Icon(Icons.edit, size: 16, color: AppTheme.textMuted),
                       ],

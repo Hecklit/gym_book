@@ -238,8 +238,24 @@ void main() {
       await tester.tap(editBtn);
       await pumpUntilStable(tester);
 
-      // 4. Edit title and tap Save
+      // 4. Edit title and duration (e.g. 1h 30min), then tap Save
       await tester.enterText(find.byType(TextField).first, 'Edited Power Session');
+      await pumpUntilStable(tester);
+
+      // Open duration editor modal
+      final durationTile = find.byKey(const ValueKey('edit_workout_duration_tile'));
+      expect(durationTile, findsOneWidget);
+      await tester.tap(durationTile);
+      await pumpUntilStable(tester);
+
+      // Tap 1h 30m quick preset chip
+      await tester.tap(find.text('1h 30m'));
+      await pumpUntilStable(tester);
+
+      // Apply duration
+      final applyDurationBtn = find.byKey(const ValueKey('apply_duration_button'));
+      expect(applyDurationBtn, findsOneWidget);
+      await tester.tap(applyDurationBtn);
       await pumpUntilStable(tester);
 
       final saveBtn = find.byKey(const ValueKey('save_workout_edit_button'));
@@ -247,10 +263,13 @@ void main() {
       await tester.tap(saveBtn);
       await pumpUntilStable(tester);
 
-      // 5. Verify title updated in detail screen and database
+      // 5. Verify title and duration updated in detail screen and database
       expect(find.text('Edited Power Session'), findsOneWidget);
+      expect(find.text('1h 30min'), findsOneWidget);
       final liveWorkout = provider.workouts.firstWhere((w) => w.id == wId);
       expect(liveWorkout.title, 'Edited Power Session');
+      expect(liveWorkout.durationInMinutes, 90);
+      expect(liveWorkout.durationFormatted, '1h 30min');
     });
 
     testWidgets('User Path 4: Exercise Management & Machine Settings', (tester) async {
