@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import '../models/exercise.dart';
+import '../models/exercise_progress.dart';
 import '../models/workout.dart';
 import '../models/workout_set.dart';
 import '../database/db_helper.dart';
@@ -15,6 +16,10 @@ class WorkoutProvider extends ChangeNotifier {
   // Exercises
   List<Exercise> _exercises = [];
   List<Exercise> get exercises => _exercises;
+
+  // Exercise Progression Stats
+  List<ExerciseProgress> _exerciseProgress = [];
+  List<ExerciseProgress> get exerciseProgress => _exerciseProgress;
 
   // Workouts History
   List<Workout> _workouts = [];
@@ -163,10 +168,16 @@ class WorkoutProvider extends ChangeNotifier {
     }
   }
 
-  // ================= WORKOUT HISTORY =================
+  // ================= WORKOUT HISTORY & STATS =================
 
   Future<void> loadWorkouts() async {
     _workouts = await _dbHelper.getWorkouts(limit: 50);
+    await loadExerciseProgress();
+    notifyListeners();
+  }
+
+  Future<void> loadExerciseProgress() async {
+    _exerciseProgress = await _dbHelper.getExercisesProgression();
     notifyListeners();
   }
 

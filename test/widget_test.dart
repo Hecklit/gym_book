@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:gym_book/models/exercise.dart';
+import 'package:gym_book/models/exercise_progress.dart';
 import 'package:gym_book/models/workout.dart';
 import 'package:gym_book/models/workout_set.dart';
 import 'package:gym_book/services/workout_provider.dart';
@@ -244,5 +245,60 @@ void main() {
     expect(updated.sets.length, 2);
     expect(updated.sets[0].weight, 55.0);
     expect(updated.sets[1].weight, 65.0);
+  });
+
+  test('ExerciseProgress model calculation metrics', () {
+    final ex = Exercise(id: 'ex-prog', name: 'Bench Press', createdAt: DateTime.now());
+    final d1 = DateTime.now().subtract(const Duration(days: 14));
+    final d2 = DateTime.now().subtract(const Duration(days: 7));
+    final d3 = DateTime.now();
+
+    // Improved scenario
+    final progressImproved = ExerciseProgress(
+      exercise: ex,
+      totalSessions: 3,
+      allTimeMaxWeight: 80.0,
+      allTimeMax1RM: 106.7,
+      firstSession: SessionBest(date: d1, weight: 60.0, reps: 10, estimated1RM: 80.0),
+      previousSession: SessionBest(date: d2, weight: 70.0, reps: 8, estimated1RM: 88.7),
+      latestSession: SessionBest(date: d3, weight: 80.0, reps: 10, estimated1RM: 106.7),
+    );
+
+    expect(progressImproved.isImproved, true);
+    expect(progressImproved.isLost, false);
+    expect(progressImproved.isNeutral, false);
+    expect(progressImproved.overallWeightDelta, 20.0);
+    expect(progressImproved.overallPercentDelta.toStringAsFixed(1), '33.3');
+    expect(progressImproved.recentWeightDelta, 10.0);
+
+    // Lost scenario
+    final progressLost = ExerciseProgress(
+      exercise: ex,
+      totalSessions: 2,
+      allTimeMaxWeight: 80.0,
+      allTimeMax1RM: 106.7,
+      firstSession: SessionBest(date: d1, weight: 80.0, reps: 10, estimated1RM: 106.7),
+      latestSession: SessionBest(date: d3, weight: 75.0, reps: 8, estimated1RM: 95.0),
+    );
+
+    expect(progressLost.isImproved, false);
+    expect(progressLost.isLost, true);
+    expect(progressLost.isNeutral, false);
+    expect(progressLost.overallWeightDelta, -5.0);
+    expect(progressLost.overallPercentDelta, -6.25);
+
+    // Neutral scenario
+    final progressNeutral = ExerciseProgress(
+      exercise: ex,
+      totalSessions: 2,
+      allTimeMaxWeight: 80.0,
+      allTimeMax1RM: 106.7,
+      firstSession: SessionBest(date: d1, weight: 80.0, reps: 10, estimated1RM: 106.7),
+      latestSession: SessionBest(date: d3, weight: 80.0, reps: 10, estimated1RM: 106.7),
+    );
+
+    expect(progressNeutral.isNeutral, true);
+    expect(progressNeutral.overallWeightDelta, 0.0);
+    expect(progressNeutral.overallPercentDelta, 0.0);
   });
 }

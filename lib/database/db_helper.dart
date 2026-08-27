@@ -2,6 +2,7 @@ import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import '../models/exercise.dart';
+import '../models/exercise_progress.dart';
 import '../models/workout.dart';
 import '../models/workout_set.dart';
 
@@ -378,6 +379,102 @@ class DBHelper {
       ORDER BY w.start_time ASC, ws.set_order ASC
     ''', [exerciseId]);
     return rows;
+  }
+
+  /// Calculates progress (gains, losses, neutral) across all sessions for each exercise
+  Future<List<ExerciseProgress>> getExercisesProgression() async {
+    final db = await database;
+    final exercises = await getExercises();
+
+    final rows = await db.rawQuery('''
+      SELECT 
+        ws.exercise_id,
+        w.id as workout_id,
+        w.start_time,
+        ws.weight,
+        ws.reps,
+        (ws.weight * (1 + ws.reps / 30.0)) as estimated_1rm
+      FROM workout_sets ws
+      INNER JOIN workouts w ON ws.workout_id = w.id
+      WHERE ws.is_completed = 1 AND ws.is_warmup = 0
+      ORDER BY ws.exercise_id, w.start_time ASC, ws.weight DESC, ws.reps DESC
+    ''');
+
+    if (rows.isEmpty) return [];
+
+    final Map<String, List<Map<String, dynamic>>> byExercise = {};
+    for (final r in rows) {
+      final exId = r['exercise_id'] as String;
+      byExercise.putIfAbsent(exId, () => []).add(r);
+    }
+
+    final exercisesMap = {for (var e in exercises) e.id: e};
+    final List<ExerciseProgress> result = [];
+
+    for (final entry in byExercise.entries) {
+      final ex = exercisesMap[entry.key];
+      if (ex == null) continue;
+
+      final setRows = entry.value;
+
+      // Group into workout sessions
+      final Map<String, List<Map<String, dynamic>>> byWorkout = {};
+      for (final r in setRows) {
+        final wId = r['workout_id'] as String;
+        byWorkout.putIfAbsent(wId, () => []).add(r);
+      }
+
+      final List<SessionBest> sessionBests = [];
+      double allTimeMaxWeight = 0;
+      double allTimeMax1RM = 0;
+
+      for (final wSets in byWorkout.values) {
+        wSets.sort((a, b) {
+          final wComp = (b['weight'] as num).compareTo(a['weight'] as num);
+          if (wComp != 0) return wComp;
+          return (b['reps'] as num).compareTo(a['reps'] as num);
+        });
+
+        final best = wSets.first;
+        final date = DateTime.fromMillisecondsSinceEpoch(best['start_time'] as int);
+        final weight = (best['weight'] as num).toDouble();
+        final reps = best['reps'] as int;
+        final e1rm = (best['estimated_1rm'] as num).toDouble();
+
+        if (weight > allTimeMaxWeight) allTimeMaxWeight = weight;
+        if (e1rm > allTimeMax1RM) allTimeMax1RM = e1rm;
+
+        sessionBests.add(SessionBest(
+          date: date,
+          weight: weight,
+          reps: reps,
+          estimated1RM: e1rm,
+        ));
+      }
+
+      if (sessionBests.isEmpty) continue;
+
+      // Sort chronologically
+      sessionBests.sort((a, b) => a.date.compareTo(b.date));
+
+      final firstSession = sessionBests.first;
+      final latestSession = sessionBests.last;
+      final previousSession = sessionBests.length >= 2 ? sessionBests[sessionBests.length - 2] : null;
+
+      result.add(ExerciseProgress(
+        exercise: ex,
+        totalSessions: sessionBests.length,
+        allTimeMaxWeight: allTimeMaxWeight,
+        allTimeMax1RM: allTimeMax1RM,
+        firstSession: firstSession,
+        latestSession: latestSession,
+        previousSession: previousSession,
+      ));
+    }
+
+    // Sort by most recently trained
+    result.sort((a, b) => b.latestSession.date.compareTo(a.latestSession.date));
+    return result;
   }
 
   // ================= IMPORT / EXPORT / BACKUP =================
