@@ -43,3 +43,23 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Database & local backups
+*.db
+*.sqlite
+*.sqlite3
+*_backup.json
+*backup*.json
+
+# Keystores & sensitive signing properties
+key.properties
+*.jks
+*.keystore
+*.p12
+
+# Cloud / Environment secrets
+google-services.json
+GoogleService-Info.plist
+.env*
+install.cmd
+
