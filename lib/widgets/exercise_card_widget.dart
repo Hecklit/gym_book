@@ -228,8 +228,9 @@ class ExerciseCardWidget extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               child: Row(
                 children: [
+                  SizedBox(width: 24, child: Icon(Icons.drag_indicator, size: 16, color: AppTheme.textMuted)),
                   SizedBox(width: 32, child: Text('SET', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                  SizedBox(width: 60, child: Text('PREV', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
+                  SizedBox(width: 56, child: Text('PREV', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
                   Expanded(flex: 3, child: Text('WEIGHT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
                   SizedBox(width: 8),
                   Expanded(flex: 2, child: Text('REPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
@@ -239,20 +240,30 @@ class ExerciseCardWidget extends StatelessWidget {
             ),
             const Divider(height: 8),
 
-            // Set Rows
-            ...sets.asMap().entries.map((entry) {
-              final index = entry.key;
-              final set = entry.value;
-              final prevSet = previousSets != null && index < previousSets!.length ? previousSets![index] : null;
+            // Reorderable Set Rows
+            ReorderableListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              itemCount: sets.length,
+              onReorder: (oldIndex, newIndex) {
+                provider.reorderActiveWorkoutSets(exercise.id, oldIndex, newIndex);
+              },
+              itemBuilder: (context, index) {
+                final set = sets[index];
+                final prevSet = previousSets != null && index < previousSets!.length ? previousSets![index] : null;
 
-              return _SetRow(
-                set: set,
-                prevSet: prevSet,
-                unit: unit,
-                onNoteTap: () => _showSetNoteDialog(context, set),
-                onDelete: () => provider.deleteSet(set.id),
-              );
-            }),
+                return _SetRow(
+                  key: ValueKey(set.id),
+                  setIndex: index,
+                  set: set,
+                  prevSet: prevSet,
+                  unit: unit,
+                  onNoteTap: () => _showSetNoteDialog(context, set),
+                  onDelete: () => provider.deleteSet(set.id),
+                );
+              },
+            ),
 
             const SizedBox(height: 8),
 
@@ -280,6 +291,7 @@ class ExerciseCardWidget extends StatelessWidget {
 }
 
 class _SetRow extends StatefulWidget {
+  final int setIndex;
   final WorkoutSet set;
   final WorkoutSet? prevSet;
   final String unit;
@@ -287,6 +299,8 @@ class _SetRow extends StatefulWidget {
   final VoidCallback onDelete;
 
   const _SetRow({
+    super.key,
+    required this.setIndex,
     required this.set,
     this.prevSet,
     required this.unit,
@@ -375,6 +389,15 @@ class _SetRowState extends State<_SetRow> {
           children: [
             Row(
               children: [
+                // Drag Handle
+                ReorderableDragStartListener(
+                  index: widget.setIndex,
+                  child: const SizedBox(
+                    width: 24,
+                    height: 36,
+                    child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 18),
+                  ),
+                ),
                 // Set Number
                 GestureDetector(
                   onTap: () {

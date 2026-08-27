@@ -6,11 +6,53 @@ import '../models/workout.dart';
 import '../models/workout_set.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
+import 'active_workout_screen.dart';
+import 'workout_edit_screen.dart';
 
 class WorkoutDetailScreen extends StatelessWidget {
   final Workout workout;
 
   const WorkoutDetailScreen({super.key, required this.workout});
+
+  void _repeatWorkout(BuildContext context, Workout currentWorkout) {
+    final provider = context.read<WorkoutProvider>();
+
+    if (provider.isWorkoutActive) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.surfaceBg,
+          title: const Text('Workout In Progress'),
+          content: const Text(
+            'You already have an active workout session. Starting this workout will replace your current unfinished workout. Proceed?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await provider.startWorkoutFromPrevious(currentWorkout);
+                if (context.mounted) {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+                  );
+                }
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+              child: const Text('Start New Session'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      provider.startWorkoutFromPrevious(currentWorkout);
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,25 +60,46 @@ class WorkoutDetailScreen extends StatelessWidget {
     final unit = provider.weightUnit;
     final exercisesMap = {for (var e in provider.exercises) e.id: e};
 
-    final dateStr = DateFormat('EEEE, d MMMM yyyy').format(workout.startTime);
-    final timeStr = '${DateFormat('HH:mm').format(workout.startTime)}${workout.endTime != null ? ' - ${DateFormat('HH:mm').format(workout.endTime!)}' : ''}';
+    // Find the latest state of this workout from provider in case it was edited
+    final liveWorkout = provider.workouts.firstWhere(
+      (w) => w.id == workout.id,
+      orElse: () => workout,
+    );
+
+    final dateStr = DateFormat('EEEE, d MMMM yyyy').format(liveWorkout.startTime);
+    final timeStr = '${DateFormat('HH:mm').format(liveWorkout.startTime)}${liveWorkout.endTime != null ? ' - ${DateFormat('HH:mm').format(liveWorkout.endTime!)}' : ''}';
 
     // Group sets by exercise
     final Map<String, List<WorkoutSet>> groupedSets = {};
-    for (final set in workout.sets) {
+    for (final set in liveWorkout.sets) {
       groupedSets.putIfAbsent(set.exerciseId, () => []).add(set);
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(workout.title ?? 'Workout Details'),
+        title: Text(liveWorkout.title ?? 'Workout Details'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, color: AppTheme.accentCyan),
+            tooltip: 'Edit Workout',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => WorkoutEditScreen(workout: liveWorkout)),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.replay, color: AppTheme.accentGreen),
+            tooltip: 'Repeat This Workout',
+            onPressed: () => _repeatWorkout(context, liveWorkout),
+          ),
           IconButton(
             icon: const Icon(Icons.copy, size: 20),
             tooltip: 'Copy as Markdown Note',
             onPressed: () {
               final sb = StringBuffer();
-              sb.writeln('# ${workout.title ?? "Workout"} - ${DateFormat("dd.MM.yy").format(workout.startTime)}');
+              sb.writeln('# ${liveWorkout.title ?? "Workout"} - ${DateFormat("dd.MM.yy").format(liveWorkout.startTime)}');
               for (final entry in groupedSets.entries) {
                 final ex = exercisesMap[entry.key];
                 final name = ex?.name ?? 'Unknown Exercise';
@@ -73,7 +136,7 @@ class WorkoutDetailScreen extends StatelessWidget {
                     TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                     ElevatedButton(
                       onPressed: () async {
-                        await provider.deleteWorkout(workout.id);
+                        await provider.deleteWorkout(liveWorkout.id);
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
                           Navigator.pop(context);
@@ -88,6 +151,49 @@ class WorkoutDetailScreen extends StatelessWidget {
             },
           ),
         ],
+      ),
+      bottomNavigationBar: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: const BoxDecoration(
+          color: AppTheme.surfaceBg,
+          border: Border(top: BorderSide(color: AppTheme.cardBorder)),
+        ),
+        child: SafeArea(
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => WorkoutEditScreen(workout: liveWorkout)),
+                    );
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 18, color: AppTheme.accentCyan),
+                  label: const Text('Edit Workout', style: TextStyle(color: AppTheme.accentCyan)),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppTheme.accentCyan),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: ElevatedButton.icon(
+                  onPressed: () => _repeatWorkout(context, liveWorkout),
+                  icon: const Icon(Icons.replay_rounded, size: 18),
+                  label: const Text('Repeat This Workout'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.accentGreen,
+                    foregroundColor: Colors.black,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -117,9 +223,9 @@ class WorkoutDetailScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _MetricTile(label: 'DURATION', value: '${workout.durationInMinutes} min'),
-                    _MetricTile(label: 'SETS', value: '${workout.sets.length}'),
-                    _MetricTile(label: 'VOLUME', value: '${workout.totalVolume.toStringAsFixed(1)} $unit'),
+                    _MetricTile(label: 'DURATION', value: '${liveWorkout.durationInMinutes} min'),
+                    _MetricTile(label: 'SETS', value: '${liveWorkout.sets.length}'),
+                    _MetricTile(label: 'VOLUME', value: '${liveWorkout.totalVolume.toStringAsFixed(1)} $unit'),
                   ],
                 ),
               ],

@@ -175,6 +175,11 @@ class WorkoutProvider extends ChangeNotifier {
     await loadWorkouts();
   }
 
+  Future<void> updateExistingWorkout(Workout workout) async {
+    await _dbHelper.updateWorkout(workout);
+    await loadWorkouts();
+  }
+
   // ================= ACTIVE WORKOUT =================
 
   Future<void> startWorkout({String? title}) async {
@@ -365,6 +370,32 @@ class WorkoutProvider extends ChangeNotifier {
     if (_activeWorkout == null) return;
     final updatedSets = _activeWorkout!.sets.where((s) => s.id != setId).toList();
     _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+    notifyListeners();
+  }
+
+  void reorderActiveWorkoutSets(String exerciseId, int oldIndex, int newIndex) {
+    if (_activeWorkout == null) return;
+    if (newIndex > oldIndex) {
+      newIndex -= 1;
+    }
+
+    final exerciseSets = _activeWorkout!.sets.where((s) => s.exerciseId == exerciseId).toList();
+    final otherSets = _activeWorkout!.sets.where((s) => s.exerciseId != exerciseId).toList();
+
+    if (oldIndex < 0 || oldIndex >= exerciseSets.length || newIndex < 0 || newIndex >= exerciseSets.length) {
+      return;
+    }
+
+    final movedSet = exerciseSets.removeAt(oldIndex);
+    exerciseSets.insert(newIndex, movedSet);
+
+    // Re-index setOrder for this exercise (1, 2, 3...)
+    final reorderedSets = <WorkoutSet>[];
+    for (int i = 0; i < exerciseSets.length; i++) {
+      reorderedSets.add(exerciseSets[i].copyWith(setOrder: i + 1));
+    }
+
+    _activeWorkout = _activeWorkout!.copyWith(sets: [...otherSets, ...reorderedSets]);
     notifyListeners();
   }
 

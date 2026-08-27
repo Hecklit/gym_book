@@ -274,11 +274,10 @@ class DBHelper {
   Future<int> updateWorkout(Workout workout) async {
     final db = await database;
     return await db.transaction((txn) async {
-      final res = await txn.update(
+      final res = await txn.insert(
         'workouts',
         workout.toMap(),
-        where: 'id = ?',
-        whereArgs: [workout.id],
+        conflictAlgorithm: ConflictAlgorithm.replace,
       );
       await txn.delete('workout_sets', where: 'workout_id = ?', whereArgs: [workout.id]);
       for (final set in workout.sets) {

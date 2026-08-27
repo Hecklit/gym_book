@@ -157,4 +157,92 @@ void main() {
     expect(provider.exercises.any((e) => e.id == created.id), false);
     expect(provider.exercises.length, initialCount);
   });
+
+  test('Set reordering updates setOrder and list positions', () async {
+    final provider = WorkoutProvider();
+    await provider.startWorkout(title: 'Reorder Test');
+
+    final ex = Exercise(id: 'ex-test', name: 'Leg Press', createdAt: DateTime.now());
+    await provider.addExerciseToActiveWorkout(ex); // adds set 1 (default 20kg x 10)
+
+    // Add set 2 and set 3
+    provider.addSetToActiveWorkout('ex-test', weight: 40.0, reps: 8);
+    provider.addSetToActiveWorkout('ex-test', weight: 60.0, reps: 5);
+
+    expect(provider.activeWorkout!.sets.length, 3);
+    expect(provider.activeWorkout!.sets[0].weight, 20.0);
+    expect(provider.activeWorkout!.sets[0].setOrder, 1);
+    expect(provider.activeWorkout!.sets[1].weight, 40.0);
+    expect(provider.activeWorkout!.sets[1].setOrder, 2);
+    expect(provider.activeWorkout!.sets[2].weight, 60.0);
+    expect(provider.activeWorkout!.sets[2].setOrder, 3);
+
+    // Reorder: Drag set 3 (index 2) to position 1 (index 0)
+    provider.reorderActiveWorkoutSets('ex-test', 2, 0);
+
+    expect(provider.activeWorkout!.sets[0].weight, 60.0);
+    expect(provider.activeWorkout!.sets[0].setOrder, 1);
+    expect(provider.activeWorkout!.sets[1].weight, 20.0);
+    expect(provider.activeWorkout!.sets[1].setOrder, 2);
+    expect(provider.activeWorkout!.sets[2].weight, 40.0);
+    expect(provider.activeWorkout!.sets[2].setOrder, 3);
+  });
+
+  test('Update existing workout saves changes to database', () async {
+    final provider = WorkoutProvider();
+    final now = DateTime.now();
+
+    final ex = await provider.addExercise('Squat Test');
+
+    final workout = Workout(
+      id: 'w-edit-1',
+      title: 'Original Title',
+      startTime: now.subtract(const Duration(hours: 2)),
+      endTime: now.subtract(const Duration(hours: 1)),
+      sets: [
+        WorkoutSet(
+          id: 's-edit-1',
+          workoutId: 'w-edit-1',
+          exerciseId: ex.id,
+          setOrder: 1,
+          weight: 50.0,
+          reps: 10,
+          isCompleted: true,
+          createdAt: now,
+        ),
+      ],
+    );
+
+    // Save and load
+    await provider.updateExistingWorkout(workout);
+    expect(provider.workouts.any((w) => w.id == 'w-edit-1'), true);
+    final saved = provider.workouts.firstWhere((w) => w.id == 'w-edit-1');
+    expect(saved.title, 'Original Title');
+    expect(saved.sets.length, 1);
+
+    // Edit workout: add a set, rename title, change weight
+    final edited = saved.copyWith(
+      title: 'Updated Heavy Leg Day',
+      sets: [
+        saved.sets[0].copyWith(weight: 55.0),
+        WorkoutSet(
+          id: 's-edit-2',
+          workoutId: 'w-edit-1',
+          exerciseId: ex.id,
+          setOrder: 2,
+          weight: 65.0,
+          reps: 6,
+          isCompleted: true,
+          createdAt: now,
+        ),
+      ],
+    );
+
+    await provider.updateExistingWorkout(edited);
+    final updated = provider.workouts.firstWhere((w) => w.id == 'w-edit-1');
+    expect(updated.title, 'Updated Heavy Leg Day');
+    expect(updated.sets.length, 2);
+    expect(updated.sets[0].weight, 55.0);
+    expect(updated.sets[1].weight, 65.0);
+  });
 }
