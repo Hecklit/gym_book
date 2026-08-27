@@ -364,6 +364,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
         title: const Text('Edit Workout'),
         actions: [
           TextButton.icon(
+            key: const ValueKey('save_workout_edit_button'),
             onPressed: _isSaving ? null : _saveWorkout,
             icon: const Icon(Icons.check, color: AppTheme.accentGreen, size: 20),
             label: const Text('Save', style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold)),

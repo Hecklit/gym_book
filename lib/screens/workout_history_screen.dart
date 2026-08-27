@@ -153,10 +153,14 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        workout.title ?? 'Workout',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                      Expanded(
+                        child: Text(
+                          workout.title ?? 'Workout',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Row(
                         children: [
                           Text(

@@ -80,6 +80,7 @@ class WorkoutDetailScreen extends StatelessWidget {
         title: Text(liveWorkout.title ?? 'Workout Details'),
         actions: [
           IconButton(
+            key: const ValueKey('edit_workout_button'),
             icon: const Icon(Icons.edit_outlined, color: AppTheme.accentCyan),
             tooltip: 'Edit Workout',
             onPressed: () {

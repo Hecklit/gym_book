@@ -300,6 +300,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Keep Training')),
           ElevatedButton(
+            key: const ValueKey('confirm_finish_workout_button'),
             onPressed: () async {
               await provider.finishWorkout(workoutTitle: _titleController.text.trim());
               if (ctx.mounted) {
@@ -358,6 +359,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
             child: ElevatedButton(
+              key: const ValueKey('finish_workout_button'),
               onPressed: () => _finishWorkoutDialog(context),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.accentGreen,
@@ -423,6 +425,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
+                          key: const ValueKey('add_first_exercise_button'),
                           onPressed: () => _showAddExerciseModal(context),
                           icon: const Icon(Icons.add),
                           label: const Text('Add First Exercise'),

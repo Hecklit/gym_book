@@ -63,3 +63,4 @@ class ExerciseProgress {
   bool get isLost => overallWeightDelta < 0 || (overallWeightDelta == 0 && latestSession.reps < firstSession.reps);
   bool get isNeutral => overallWeightDelta == 0 && latestSession.reps == firstSession.reps;
 }
+

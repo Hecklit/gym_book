@@ -49,6 +49,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
+                    key: const ValueKey('add_exercise_name_field'),
                     controller: nameCtrl,
                     autofocus: true,
                     decoration: InputDecoration(
@@ -64,6 +65,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    key: const ValueKey('add_exercise_settings_field'),
                     controller: settingsCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Machine Setup (Optional)',
@@ -86,6 +88,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    key: const ValueKey('add_exercise_notes_field'),
                     controller: notesCtrl,
                     decoration: const InputDecoration(
                       labelText: 'Form Notes / Cues',
@@ -98,6 +101,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
               ElevatedButton(
+                key: const ValueKey('confirm_add_exercise_button'),
                 onPressed: () async {
                   final name = nameCtrl.text.trim();
                   if (name.isEmpty) {
@@ -154,6 +158,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
+            key: const ValueKey('confirm_delete_exercise_button'),
             onPressed: () async {
               Navigator.pop(dialogCtx);
               await provider.deleteExercise(exercise.id);
@@ -187,6 +192,7 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
         title: const Text('Exercise Library'),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('add_exercise_fab'),
         onPressed: () => _showAddExerciseDialog(context),
         backgroundColor: AppTheme.accentGreen,
         foregroundColor: Colors.black,

@@ -186,6 +186,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
+                      key: const ValueKey('start_empty_workout_button'),
                       onPressed: () async {
                         await provider.startWorkout();
                         if (context.mounted) {

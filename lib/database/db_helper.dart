@@ -13,6 +13,13 @@ class DBHelper {
 
   DBHelper._init();
 
+  static void setDatabaseForTesting(Database? db) {
+    _database = db;
+  }
+
+  Future<void> createDBForTesting(Database db, int version) => _createDB(db, version);
+  Future<void> onConfigureForTesting(Database db) => _onConfigure(db);
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDB('gym_book.db');
