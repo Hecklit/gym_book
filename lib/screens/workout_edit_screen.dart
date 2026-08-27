@@ -7,6 +7,7 @@ import '../models/workout.dart';
 import '../models/workout_set.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/exercise_picker_modal.dart';
 
 class WorkoutEditScreen extends StatefulWidget {
   final Workout workout;
@@ -144,95 +145,12 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
   }
 
   void _showAddExerciseModal(BuildContext context) {
-    final provider = context.read<WorkoutProvider>();
-    final allExercises = provider.exercises;
-    String searchQuery = '';
-
-    showModalBottomSheet(
+    final alreadyAdded = _sets.map((s) => s.exerciseId).toSet().toList();
+    ExercisePickerModal.show(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final filtered = allExercises.where((e) {
-              return e.name.toLowerCase().contains(searchQuery.toLowerCase()) ||
-                  (e.category != null && e.category!.toLowerCase().contains(searchQuery.toLowerCase()));
-            }).toList();
-
-            return DraggableScrollableSheet(
-              initialChildSize: 0.75,
-              maxChildSize: 0.95,
-              minChildSize: 0.5,
-              expand: false,
-              builder: (_, scrollController) {
-                return Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppTheme.cardBorder,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Add Exercise to Workout',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        autofocus: true,
-                        decoration: const InputDecoration(
-                          hintText: 'Search exercises...',
-                          prefixIcon: Icon(Icons.search, color: AppTheme.textMuted),
-                        ),
-                        onChanged: (val) => setModalState(() => searchQuery = val),
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: ListView.separated(
-                          controller: scrollController,
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final ex = filtered[index];
-                            final alreadyAdded = _sets.any((s) => s.exerciseId == ex.id);
-
-                            return ListTile(
-                              title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              subtitle: Text(
-                                [
-                                  if (ex.category != null) ex.category,
-                                  if (ex.machineSettings != null && ex.machineSettings!.isNotEmpty)
-                                    '⚙️ ${ex.machineSettings}'
-                                ].join(' • '),
-                                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                              ),
-                              trailing: alreadyAdded
-                                  ? const Icon(Icons.check, color: AppTheme.accentGreen)
-                                  : const Icon(Icons.add_circle_outline, color: AppTheme.accentCyan),
-                              onTap: () {
-                                _addSet(ex.id);
-                                Navigator.pop(sheetCtx);
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        );
+      alreadySelectedExerciseIds: alreadyAdded,
+      onExerciseSelected: (ex) {
+        _addSet(ex.id);
       },
     );
   }

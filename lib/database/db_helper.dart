@@ -309,19 +309,29 @@ class DBHelper {
       offset: offset,
     );
 
-    final List<Workout> workouts = [];
-    for (final row in workoutRows) {
-      final workoutId = row['id'] as String;
-      final setRows = await db.query(
-        'workout_sets',
-        where: 'workout_id = ?',
-        whereArgs: [workoutId],
-        orderBy: 'set_order ASC, created_at ASC',
-      );
-      final sets = setRows.map((s) => WorkoutSet.fromMap(s)).toList();
-      workouts.add(Workout.fromMap(row, sets: sets));
+    if (workoutRows.isEmpty) return [];
+
+    final workoutIds = workoutRows.map((r) => r['id'] as String).toList();
+    final placeholders = List.filled(workoutIds.length, '?').join(',');
+
+    final setRows = await db.query(
+      'workout_sets',
+      where: 'workout_id IN ($placeholders)',
+      whereArgs: workoutIds,
+      orderBy: 'set_order ASC, created_at ASC',
+    );
+
+    final Map<String, List<WorkoutSet>> setsByWorkoutId = {};
+    for (final row in setRows) {
+      final wId = row['workout_id'] as String;
+      setsByWorkoutId.putIfAbsent(wId, () => []).add(WorkoutSet.fromMap(row));
     }
-    return workouts;
+
+    return workoutRows.map((row) {
+      final workoutId = row['id'] as String;
+      final sets = setsByWorkoutId[workoutId] ?? [];
+      return Workout.fromMap(row, sets: sets);
+    }).toList();
   }
 
   Future<Workout?> getWorkoutById(String id) async {
@@ -502,7 +512,51 @@ class DBHelper {
     };
   }
 
+  /// Validates that a backup map has valid GymBook structure before modifying the database
+  static void validateBackupData(Map<String, dynamic> data) {
+    if (data.isEmpty) {
+      throw const FormatException('Backup file is empty.');
+    }
+
+    final hasExercises = data.containsKey('exercises') && data['exercises'] is List;
+    final hasWorkouts = data.containsKey('workouts') && data['workouts'] is List;
+    final hasSets = (data.containsKey('workout_sets') && data['workout_sets'] is List) ||
+        (data.containsKey('sets') && data['sets'] is List);
+
+    if (!hasExercises && !hasWorkouts && !hasSets) {
+      throw const FormatException('Invalid GymBook backup format: Missing required data tables.');
+    }
+
+    if (hasExercises) {
+      for (final item in (data['exercises'] as List)) {
+        if (item is! Map || item['id'] == null || item['name'] == null) {
+          throw const FormatException('Invalid exercise record found in backup.');
+        }
+      }
+    }
+
+    if (hasWorkouts) {
+      for (final item in (data['workouts'] as List)) {
+        if (item is! Map || item['id'] == null || item['start_time'] == null) {
+          throw const FormatException('Invalid workout record found in backup.');
+        }
+      }
+    }
+
+    final setsList = (data['workout_sets'] ?? data['sets']) as List?;
+    if (setsList != null) {
+      for (final item in setsList) {
+        if (item is! Map || item['id'] == null || item['workout_id'] == null || item['exercise_id'] == null) {
+          throw const FormatException('Invalid workout set record found in backup.');
+        }
+      }
+    }
+  }
+
   Future<void> importFromJson(Map<String, dynamic> data, {bool overwrite = false}) async {
+    // 1. Pre-validate before touching the database or deleting any data
+    validateBackupData(data);
+
     final db = await database;
     await db.transaction((txn) async {
       if (overwrite) {
@@ -531,8 +585,9 @@ class DBHelper {
         }
       }
 
-      if (data['workout_sets'] != null) {
-        for (final item in (data['workout_sets'] as List)) {
+      final setsList = (data['workout_sets'] ?? data['sets']) as List?;
+      if (setsList != null) {
+        for (final item in setsList) {
           await txn.insert(
             'workout_sets',
             Map<String, dynamic>.from(item as Map),

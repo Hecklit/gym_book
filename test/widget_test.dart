@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:gym_book/database/db_helper.dart';
 import 'package:gym_book/models/exercise.dart';
 import 'package:gym_book/models/exercise_progress.dart';
 import 'package:gym_book/models/workout.dart';
@@ -300,5 +301,89 @@ void main() {
     expect(progressNeutral.isNeutral, true);
     expect(progressNeutral.overallWeightDelta, 0.0);
     expect(progressNeutral.overallPercentDelta, 0.0);
+  });
+
+  test('DBHelper.validateBackupData accepts valid backup and rejects invalid schemas', () {
+    // Valid minimal backup
+    final validData = {
+      'app': 'GymBook',
+      'exercises': [
+        {'id': 'e1', 'name': 'Bench Press'}
+      ],
+      'workouts': [
+        {'id': 'w1', 'start_time': 1700000000000}
+      ],
+      'workout_sets': [
+        {'id': 's1', 'workout_id': 'w1', 'exercise_id': 'e1'}
+      ],
+    };
+    expect(() => DBHelper.validateBackupData(validData), returnsNormally);
+
+    // Empty backup throws
+    expect(() => DBHelper.validateBackupData({}), throwsA(isA<FormatException>()));
+
+    // Missing all tables throws
+    expect(() => DBHelper.validateBackupData({'app': 'OtherApp'}), throwsA(isA<FormatException>()));
+
+    // Malformed exercise record throws
+    final invalidExerciseData = {
+      'exercises': [{'id': 'e1' /* missing name */}]
+    };
+    expect(() => DBHelper.validateBackupData(invalidExerciseData), throwsA(isA<FormatException>()));
+
+    // Malformed workout record throws
+    final invalidWorkoutData = {
+      'workouts': [{'id': 'w1' /* missing start_time */}]
+    };
+    expect(() => DBHelper.validateBackupData(invalidWorkoutData), throwsA(isA<FormatException>()));
+
+    // Malformed set record throws
+    final invalidSetData = {
+      'workout_sets': [{'id': 's1' /* missing workout_id and exercise_id */}]
+    };
+    expect(() => DBHelper.validateBackupData(invalidSetData), throwsA(isA<FormatException>()));
+  });
+
+  test('DBHelper batched getWorkouts returns complete sets across multiple workouts', () async {
+    final db = DBHelper.instance;
+    final now = DateTime.now();
+
+    final ex = await db.insertExercise(Exercise(id: 'batch-ex-1', name: 'Batched Exercise', createdAt: now));
+
+    final w1 = Workout(
+      id: 'w-batch-1',
+      title: 'Batch Workout 1',
+      startTime: now.subtract(const Duration(days: 1)),
+      sets: [
+        WorkoutSet(id: 's-b-1', workoutId: 'w-batch-1', exerciseId: ex.id, setOrder: 1, weight: 100, reps: 5, createdAt: now),
+        WorkoutSet(id: 's-b-2', workoutId: 'w-batch-1', exerciseId: ex.id, setOrder: 2, weight: 105, reps: 3, createdAt: now),
+      ],
+    );
+
+    final w2 = Workout(
+      id: 'w-batch-2',
+      title: 'Batch Workout 2',
+      startTime: now,
+      sets: [
+        WorkoutSet(id: 's-b-3', workoutId: 'w-batch-2', exerciseId: ex.id, setOrder: 1, weight: 110, reps: 5, createdAt: now),
+      ],
+    );
+
+    await db.insertWorkout(w1);
+    await db.insertWorkout(w2);
+
+    final fetched = await db.getWorkouts(limit: 10);
+    expect(fetched.any((w) => w.id == 'w-batch-1'), true);
+    expect(fetched.any((w) => w.id == 'w-batch-2'), true);
+
+    final fetchedW1 = fetched.firstWhere((w) => w.id == 'w-batch-1');
+    final fetchedW2 = fetched.firstWhere((w) => w.id == 'w-batch-2');
+
+    expect(fetchedW1.sets.length, 2);
+    expect(fetchedW1.sets[0].weight, 100.0);
+    expect(fetchedW1.sets[1].weight, 105.0);
+
+    expect(fetchedW2.sets.length, 1);
+    expect(fetchedW2.sets[0].weight, 110.0);
   });
 }

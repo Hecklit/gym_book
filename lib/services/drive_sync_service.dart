@@ -7,6 +7,14 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/db_helper.dart';
 
+class SyncResult {
+  final bool isSuccess;
+  final String? errorMessage;
+
+  const SyncResult.success() : isSuccess = true, errorMessage = null;
+  const SyncResult.failure(this.errorMessage) : isSuccess = false;
+}
+
 class DriveSyncService {
   static const String _prefLastSyncKey = 'last_google_drive_sync';
 
@@ -31,6 +39,17 @@ class DriveSyncService {
       final jsonString = const JsonEncoder.withIndent('  ').convert(data);
 
       final tempDir = await getTemporaryDirectory();
+
+      // Clean up any stale previous backup files in temp directory to prevent storage accumulation
+      try {
+        final existingFiles = tempDir.listSync();
+        for (final f in existingFiles) {
+          if (f is File && f.path.endsWith('_gym_book_backup.json')) {
+            f.deleteSync();
+          }
+        }
+      } catch (_) {}
+
       // Leading ISO-8601 timestamp enables natural alphabetical/chronological sorting in Google Drive
       final file = File('${tempDir.path}/${timestampPrefix}_gym_book_backup.json');
       await file.writeAsString(jsonString);
@@ -52,8 +71,8 @@ class DriveSyncService {
     }
   }
 
-  /// Restore database from Google Drive or local storage
-  Future<bool> restoreFromGoogleDrive({bool overwrite = true}) async {
+  /// Restore database from Google Drive or local storage with safety validation
+  Future<SyncResult> restoreFromGoogleDrive({bool overwrite = true}) async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -62,18 +81,23 @@ class DriveSyncService {
       );
 
       if (result == null || result.files.single.path == null) {
-        return false;
+        return const SyncResult.failure(null); // User simply cancelled the picker
       }
 
       final file = File(result.files.single.path!);
       final content = await file.readAsString();
-      final Map<String, dynamic> jsonMap = jsonDecode(content);
+      final decoded = jsonDecode(content);
+      if (decoded is! Map<String, dynamic>) {
+        return const SyncResult.failure('Selected file is not a valid GymBook JSON backup.');
+      }
 
-      await DBHelper.instance.importFromJson(jsonMap, overwrite: overwrite);
+      await DBHelper.instance.importFromJson(decoded, overwrite: overwrite);
       await _setLastSyncTime(DateTime.now());
-      return true;
+      return const SyncResult.success();
+    } on FormatException catch (fe) {
+      return SyncResult.failure(fe.message);
     } catch (e) {
-      return false;
+      return SyncResult.failure(e.toString());
     }
   }
 }

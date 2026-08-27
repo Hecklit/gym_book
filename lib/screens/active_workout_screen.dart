@@ -1,9 +1,9 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/exercise_card_widget.dart';
+import '../widgets/exercise_picker_modal.dart';
 import '../widgets/rest_timer_widget.dart';
 
 class ActiveWorkoutScreen extends StatefulWidget {
@@ -14,8 +14,6 @@ class ActiveWorkoutScreen extends StatefulWidget {
 }
 
 class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
-  late Timer _durationTimer;
-  Duration _elapsed = Duration.zero;
   late TextEditingController _titleController;
 
   @override
@@ -23,25 +21,10 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
     super.initState();
     final provider = context.read<WorkoutProvider>();
     _titleController = TextEditingController(text: provider.activeWorkout?.title ?? 'Workout');
-
-    _updateElapsed();
-    _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      _updateElapsed();
-    });
-  }
-
-  void _updateElapsed() {
-    final provider = context.read<WorkoutProvider>();
-    if (provider.activeWorkout != null) {
-      setState(() {
-        _elapsed = DateTime.now().difference(provider.activeWorkout!.startTime);
-      });
-    }
   }
 
   @override
   void dispose() {
-    _durationTimer.cancel();
     _titleController.dispose();
     super.dispose();
   }
@@ -58,205 +41,12 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
 
   void _showAddExerciseModal(BuildContext screenContext) {
     final provider = screenContext.read<WorkoutProvider>();
-    final allExercises = provider.exercises;
-    String searchQuery = '';
-
-    showModalBottomSheet(
+    ExercisePickerModal.show(
       context: screenContext,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (bottomSheetCtx) {
-        return StatefulBuilder(
-          builder: (modalCtx, setModalState) {
-            final filtered = allExercises.where((e) {
-              return e.name.toLowerCase().contains(searchQuery.toLowerCase()) ||
-                  (e.category != null && e.category!.toLowerCase().contains(searchQuery.toLowerCase()));
-            }).toList();
-
-            return DraggableScrollableSheet(
-              initialChildSize: 0.75,
-              maxChildSize: 0.95,
-              minChildSize: 0.5,
-              expand: false,
-              builder: (_, scrollController) {
-                return Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppTheme.cardBorder,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Add Exercise',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                          ),
-                          TextButton.icon(
-                            onPressed: () {
-                              Navigator.pop(bottomSheetCtx);
-                              _showCreateNewExerciseDialog(screenContext);
-                            },
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Create New'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        autofocus: true,
-                        decoration: const InputDecoration(
-                          hintText: 'Search exercise...',
-                          prefixIcon: Icon(Icons.search, color: AppTheme.textMuted),
-                        ),
-                        onChanged: (val) {
-                          setModalState(() {
-                            searchQuery = val;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      Expanded(
-                        child: ListView.separated(
-                          controller: scrollController,
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final ex = filtered[index];
-                            final isAdded = provider.activeExercises.any((e) => e.id == ex.id);
-
-                            return ListTile(
-                              title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                              subtitle: Text(
-                                [
-                                  if (ex.category != null) ex.category,
-                                  if (ex.machineSettings != null && ex.machineSettings!.isNotEmpty)
-                                    '⚙️ ${ex.machineSettings}'
-                                ].join(' • '),
-                                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
-                              ),
-                              trailing: isAdded
-                                  ? const Icon(Icons.check_circle, color: AppTheme.accentGreen)
-                                  : const Icon(Icons.add_circle_outline, color: AppTheme.accentCyan),
-                              onTap: () {
-                                provider.addExerciseToActiveWorkout(ex);
-                                Navigator.pop(bottomSheetCtx);
-                              },
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            );
-          },
-        );
+      alreadySelectedExerciseIds: provider.activeExercises.map((e) => e.id).toList(),
+      onExerciseSelected: (exercise) {
+        provider.addExerciseToActiveWorkout(exercise);
       },
-    );
-  }
-
-  void _showCreateNewExerciseDialog(BuildContext screenContext) {
-    final nameCtrl = TextEditingController();
-    final settingsCtrl = TextEditingController();
-    String category = 'Legs';
-    String? errorMessage;
-
-    showDialog(
-      context: screenContext,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          return AlertDialog(
-            backgroundColor: AppTheme.surfaceBg,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('New Exercise'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: nameCtrl,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      hintText: 'Exercise Name (e.g. Incline Press)',
-                      labelText: 'Exercise Name *',
-                      errorText: errorMessage,
-                    ),
-                    onChanged: (val) {
-                      if (errorMessage != null) {
-                        setDialogState(() => errorMessage = null);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: settingsCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Machine Settings (e.g. Seat 3 Knee 14.5)',
-                      labelText: 'Machine Settings (Optional)',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Muscle Group'),
-                    items: ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Cardio', 'General']
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (val) => category = val ?? 'General',
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-              ElevatedButton(
-                onPressed: () async {
-                  final name = nameCtrl.text.trim();
-                  if (name.isEmpty) {
-                    setDialogState(() => errorMessage = 'Exercise name is required');
-                    return;
-                  }
-                  final provider = screenContext.read<WorkoutProvider>();
-                  final scaffoldMessenger = ScaffoldMessenger.of(screenContext);
-
-                  try {
-                    final ex = await provider.addExercise(
-                      name,
-                      machineSettings: settingsCtrl.text.trim(),
-                      category: category,
-                    );
-                    provider.addExerciseToActiveWorkout(ex);
-                    if (dialogCtx.mounted) {
-                      Navigator.pop(dialogCtx);
-                    }
-                    if (screenContext.mounted) {
-                      scaffoldMessenger.showSnackBar(
-                        SnackBar(content: Text('Added "$name" to workout')),
-                      );
-                    }
-                  } catch (e) {
-                    setDialogState(() => errorMessage = 'Failed to create: $e');
-                  }
-                },
-                child: const Text('Create & Add'),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 
@@ -268,6 +58,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
     final completedSets = workout.sets.where((s) => s.isCompleted).length;
     final totalVol = workout.totalVolume;
     final unit = provider.weightUnit;
+
+    final duration = DateTime.now().difference(workout.startTime);
 
     showDialog(
       context: context,
@@ -285,7 +77,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Duration: ${_formatDuration(_elapsed)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('Duration: ${_formatDuration(duration)}', style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
             Text('Completed Sets: $completedSets sets'),
             const SizedBox(height: 4),
@@ -343,15 +135,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
               _titleController.text.isNotEmpty ? _titleController.text : 'Gym Session',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
-            Text(
-              _formatDuration(_elapsed),
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppTheme.accentGreen,
-                fontWeight: FontWeight.w600,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
+            ActiveWorkoutTimerText(startTime: activeWorkout.startTime),
           ],
         ),
         actions: [

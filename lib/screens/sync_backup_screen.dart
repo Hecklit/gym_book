@@ -59,10 +59,11 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
     final provider = context.read<WorkoutProvider>();
 
     setState(() => _isSyncing = true);
-    final success = await _driveService.restoreFromGoogleDrive();
-    if (success) {
+    final result = await _driveService.restoreFromGoogleDrive();
+    if (result.isSuccess) {
       await provider.loadWorkouts();
       await provider.loadExercises();
+      await provider.loadExerciseProgress();
     }
     final timeStr = await _driveService.getLastSyncTime();
     if (mounted) {
@@ -70,11 +71,18 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
         _isSyncing = false;
         _lastSyncTime = timeStr;
       });
-      if (success) {
+      if (result.isSuccess) {
         messenger.showSnackBar(
           const SnackBar(
             content: Text('Database restored successfully!'),
             backgroundColor: AppTheme.accentGreen,
+          ),
+        );
+      } else if (result.errorMessage != null) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Restore failed: ${result.errorMessage}'),
+            backgroundColor: Colors.redAccent,
           ),
         );
       }

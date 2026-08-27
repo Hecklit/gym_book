@@ -68,8 +68,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<WorkoutProvider>();
-    final isWorkoutActive = provider.isWorkoutActive;
+    final isWorkoutActive = context.select<WorkoutProvider, bool>((p) => p.isWorkoutActive);
+    final activeExercisesCount = context.select<WorkoutProvider, int>((p) => p.activeExercises.length);
 
     return Scaffold(
       body: IndexedStack(
@@ -100,7 +100,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Workout in Progress (${provider.activeExercises.length} exercises)',
+                            'Workout in Progress ($activeExercisesCount exercises)',
                             style: const TextStyle(
                               color: Colors.black,
                               fontWeight: FontWeight.bold,
