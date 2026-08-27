@@ -104,9 +104,25 @@ class WorkoutProvider extends ChangeNotifier {
   }
 
   Future<Exercise> addExercise(String name, {String? category, String? machineSettings, String? notes}) async {
+    final trimmedName = name.trim();
+    // Check if an exercise with this name already exists
+    final existing = _exercises.where((e) => e.name.toLowerCase() == trimmedName.toLowerCase()).firstOrNull;
+    if (existing != null) {
+      if ((machineSettings != null && machineSettings.isNotEmpty) || (notes != null && notes.isNotEmpty)) {
+        final updated = existing.copyWith(
+          machineSettings: machineSettings?.isNotEmpty == true ? machineSettings : existing.machineSettings,
+          notes: notes?.isNotEmpty == true ? notes : existing.notes,
+          category: category ?? existing.category,
+        );
+        await updateExercise(updated);
+        return updated;
+      }
+      return existing;
+    }
+
     final exercise = Exercise(
       id: _uuid.v4(),
-      name: name.trim(),
+      name: trimmedName,
       category: category ?? 'General',
       machineSettings: machineSettings,
       notes: notes,
@@ -115,6 +131,15 @@ class WorkoutProvider extends ChangeNotifier {
     await _dbHelper.insertExercise(exercise);
     await loadExercises();
     return exercise;
+  }
+
+  Future<void> deleteExercise(String exerciseId) async {
+    await _dbHelper.deleteExercise(exerciseId);
+    if (_activeWorkout != null) {
+      removeExerciseFromActiveWorkout(exerciseId);
+    }
+    await loadExercises();
+    await loadWorkouts();
   }
 
   Future<void> updateExercise(Exercise exercise) async {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/exercise.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/machine_settings_dialog.dart';
@@ -27,16 +28,17 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
     'General',
   ];
 
-  void _showAddExerciseDialog(BuildContext context) {
+  void _showAddExerciseDialog(BuildContext screenContext) {
     final nameCtrl = TextEditingController();
     final settingsCtrl = TextEditingController();
     final notesCtrl = TextEditingController();
     String category = _selectedCategory == 'All' ? 'Legs' : _selectedCategory;
+    String? errorMessage;
 
     showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) {
+      context: screenContext,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
           return AlertDialog(
             backgroundColor: AppTheme.surfaceBg,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -44,17 +46,28 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   TextField(
                     controller: nameCtrl,
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Exercise Name *'),
+                    decoration: InputDecoration(
+                      labelText: 'Exercise Name *',
+                      hintText: 'e.g. Incline Bench Press',
+                      errorText: errorMessage,
+                    ),
+                    onChanged: (val) {
+                      if (errorMessage != null) {
+                        setDialogState(() => errorMessage = null);
+                      }
+                    },
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: settingsCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Machine Setup (e.g. Seat 3 Knee 14.5 Feet 4)',
+                      labelText: 'Machine Setup (Optional)',
+                      hintText: 'e.g. Seat 3 Knee 14.5 Feet 4',
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -74,25 +87,44 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: notesCtrl,
-                    decoration: const InputDecoration(labelText: 'Form Notes / Cues'),
+                    decoration: const InputDecoration(
+                      labelText: 'Form Notes / Cues',
+                      hintText: 'e.g. Pause at bottom',
+                    ),
                   ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
               ElevatedButton(
                 onPressed: () async {
-                  if (nameCtrl.text.trim().isNotEmpty) {
-                    await context.read<WorkoutProvider>().addExercise(
-                          nameCtrl.text.trim(),
-                          category: category,
-                          machineSettings: settingsCtrl.text.trim(),
-                          notes: notesCtrl.text.trim(),
-                        );
-                    if (context.mounted) {
-                      Navigator.pop(ctx);
+                  final name = nameCtrl.text.trim();
+                  if (name.isEmpty) {
+                    setDialogState(() => errorMessage = 'Exercise name is required');
+                    return;
+                  }
+
+                  final provider = screenContext.read<WorkoutProvider>();
+                  final scaffoldMessenger = ScaffoldMessenger.of(screenContext);
+
+                  try {
+                    await provider.addExercise(
+                      name,
+                      category: category,
+                      machineSettings: settingsCtrl.text.trim(),
+                      notes: notesCtrl.text.trim(),
+                    );
+                    if (dialogCtx.mounted) {
+                      Navigator.pop(dialogCtx);
                     }
+                    if (screenContext.mounted) {
+                      scaffoldMessenger.showSnackBar(
+                        SnackBar(content: Text('Exercise "$name" added!')),
+                      );
+                    }
+                  } catch (e) {
+                    setDialogState(() => errorMessage = 'Failed to add: $e');
                   }
                 },
                 child: const Text('Add Exercise'),
@@ -100,6 +132,39 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _confirmDeleteExercise(BuildContext screenContext, Exercise exercise) {
+    final provider = screenContext.read<WorkoutProvider>();
+    final scaffoldMessenger = ScaffoldMessenger.of(screenContext);
+
+    showDialog(
+      context: screenContext,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceBg,
+        title: Text('Delete "${exercise.name}"?'),
+        content: const Text(
+          'Are you sure you want to delete this exercise? Any past logged sets and machine settings will be permanently removed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(dialogCtx);
+              await provider.deleteExercise(exercise.id);
+              scaffoldMessenger.showSnackBar(
+                SnackBar(content: Text('Deleted "${exercise.name}"')),
+              );
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            child: const Text('Delete'),
+          ),
+        ],
       ),
     );
   }
@@ -252,7 +317,26 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                                   );
                                 },
                               ),
-                              const Icon(Icons.chevron_right, color: AppTheme.textMuted),
+                              PopupMenuButton<String>(
+                                icon: const Icon(Icons.more_vert, size: 20, color: AppTheme.textMuted),
+                                onSelected: (value) {
+                                  if (value == 'delete') {
+                                    _confirmDeleteExercise(context, exercise);
+                                  }
+                                },
+                                itemBuilder: (ctx) => [
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                        SizedBox(width: 8),
+                                        Text('Delete Exercise', style: TextStyle(color: Colors.redAccent)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                           onTap: () {

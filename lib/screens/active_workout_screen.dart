@@ -56,21 +56,21 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
-  void _showAddExerciseModal(BuildContext context) {
-    final provider = context.read<WorkoutProvider>();
+  void _showAddExerciseModal(BuildContext screenContext) {
+    final provider = screenContext.read<WorkoutProvider>();
     final allExercises = provider.exercises;
     String searchQuery = '';
 
     showModalBottomSheet(
-      context: context,
+      context: screenContext,
       isScrollControlled: true,
       backgroundColor: AppTheme.surfaceBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) {
+      builder: (bottomSheetCtx) {
         return StatefulBuilder(
-          builder: (context, setModalState) {
+          builder: (modalCtx, setModalState) {
             final filtered = allExercises.where((e) {
               return e.name.toLowerCase().contains(searchQuery.toLowerCase()) ||
                   (e.category != null && e.category!.toLowerCase().contains(searchQuery.toLowerCase()));
@@ -104,8 +104,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                           ),
                           TextButton.icon(
                             onPressed: () {
-                              Navigator.pop(ctx);
-                              _showCreateNewExerciseDialog(context);
+                              Navigator.pop(bottomSheetCtx);
+                              _showCreateNewExerciseDialog(screenContext);
                             },
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('Create New'),
@@ -150,7 +150,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                                   : const Icon(Icons.add_circle_outline, color: AppTheme.accentCyan),
                               onTap: () {
                                 provider.addExerciseToActiveWorkout(ex);
-                                Navigator.pop(ctx);
+                                Navigator.pop(bottomSheetCtx);
                               },
                             );
                           },
@@ -167,60 +167,95 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
     );
   }
 
-  void _showCreateNewExerciseDialog(BuildContext context) {
+  void _showCreateNewExerciseDialog(BuildContext screenContext) {
     final nameCtrl = TextEditingController();
     final settingsCtrl = TextEditingController();
     String category = 'Legs';
+    String? errorMessage;
 
     showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('New Exercise'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'Exercise Name (e.g. Leg Curl)'),
+      context: screenContext,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            backgroundColor: AppTheme.surfaceBg,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('New Exercise'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: 'Exercise Name (e.g. Incline Press)',
+                      labelText: 'Exercise Name *',
+                      errorText: errorMessage,
+                    ),
+                    onChanged: (val) {
+                      if (errorMessage != null) {
+                        setDialogState(() => errorMessage = null);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: settingsCtrl,
+                    decoration: const InputDecoration(
+                      hintText: 'Machine Settings (e.g. Seat 3 Knee 14.5)',
+                      labelText: 'Machine Settings (Optional)',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(labelText: 'Muscle Group'),
+                    items: ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Cardio', 'General']
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (val) => category = val ?? 'General',
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: settingsCtrl,
-              decoration: const InputDecoration(hintText: 'Machine Settings (e.g. Seat 3 Knee 14.5)'),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: category,
-              decoration: const InputDecoration(labelText: 'Muscle Group'),
-              items: ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Cardio', 'General']
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
-              onChanged: (val) => category = val ?? 'General',
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isNotEmpty) {
-                final ex = await context.read<WorkoutProvider>().addExercise(
-                      nameCtrl.text.trim(),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () async {
+                  final name = nameCtrl.text.trim();
+                  if (name.isEmpty) {
+                    setDialogState(() => errorMessage = 'Exercise name is required');
+                    return;
+                  }
+                  final provider = screenContext.read<WorkoutProvider>();
+                  final scaffoldMessenger = ScaffoldMessenger.of(screenContext);
+
+                  try {
+                    final ex = await provider.addExercise(
+                      name,
                       machineSettings: settingsCtrl.text.trim(),
                       category: category,
                     );
-                if (context.mounted) {
-                  context.read<WorkoutProvider>().addExerciseToActiveWorkout(ex);
-                  Navigator.pop(ctx);
-                }
-              }
-            },
-            child: const Text('Create & Add'),
-          ),
-        ],
+                    provider.addExerciseToActiveWorkout(ex);
+                    if (dialogCtx.mounted) {
+                      Navigator.pop(dialogCtx);
+                    }
+                    if (screenContext.mounted) {
+                      scaffoldMessenger.showSnackBar(
+                        SnackBar(content: Text('Added "$name" to workout')),
+                      );
+                    }
+                  } catch (e) {
+                    setDialogState(() => errorMessage = 'Failed to create: $e');
+                  }
+                },
+                child: const Text('Create & Add'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -78,6 +78,39 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
               });
             },
           ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+            tooltip: 'Delete Exercise',
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  backgroundColor: AppTheme.surfaceBg,
+                  title: Text('Delete "${liveEx.name}"?'),
+                  content: const Text(
+                    'Are you sure you want to delete this exercise? Any past logged sets and machine settings will be permanently removed.',
+                  ),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                    ElevatedButton(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await provider.deleteExercise(liveEx.id);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Deleted "${liveEx.name}"')),
+                          );
+                          Navigator.pop(context);
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                      child: const Text('Delete'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ],
       ),
       body: _isLoading

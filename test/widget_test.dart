@@ -132,4 +132,29 @@ void main() {
     expect(provider.activeWorkout!.sets[0].weight, 47.5);
     expect(provider.activeWorkout!.sets[0].isCompleted, true);
   });
+
+  test('Exercise creation and deletion persistence', () async {
+    final provider = WorkoutProvider();
+    await provider.loadExercises();
+    final initialCount = provider.exercises.length;
+
+    // Create a new custom exercise
+    final created = await provider.addExercise(
+      'Incline Dumbbell Press',
+      category: 'Chest',
+      machineSettings: 'Bench 30 deg',
+      notes: 'Controlled eccentric',
+    );
+
+    expect(created.name, 'Incline Dumbbell Press');
+    expect(created.category, 'Chest');
+    expect(created.machineSettings, 'Bench 30 deg');
+    expect(provider.exercises.any((e) => e.id == created.id), true);
+    expect(provider.exercises.length, initialCount + 1);
+
+    // Delete the exercise
+    await provider.deleteExercise(created.id);
+    expect(provider.exercises.any((e) => e.id == created.id), false);
+    expect(provider.exercises.length, initialCount);
+  });
 }

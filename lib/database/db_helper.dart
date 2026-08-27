@@ -29,9 +29,6 @@ class DBHelper {
       onConfigure: _onConfigure,
     );
 
-    // Clean up any extra exercises that were not in the user's notes
-    await _cleanupNonNotedExercises(db);
-
     return db;
   }
 
@@ -153,22 +150,6 @@ class DBHelper {
     }
   }
 
-  /// Remove any exercises from database that are not part of user's notes
-  Future<void> _cleanupNonNotedExercises(Database db) async {
-    const allowed = [
-      'Seated Leg Curl',
-      'Hip Abduction',
-      'Hip Adduction',
-      'Leg Extension',
-      'Hammer Strength Leg Press',
-    ];
-    final placeholders = List.filled(allowed.length, '?').join(',');
-    await db.rawDelete(
-      'DELETE FROM exercises WHERE name NOT IN ($placeholders) AND id NOT IN (SELECT DISTINCT exercise_id FROM workout_sets)',
-      allowed,
-    );
-  }
-
   // ================= EXERCISES CRUD =================
 
   Future<Exercise> insertExercise(Exercise exercise) async {
@@ -199,6 +180,14 @@ class DBHelper {
       where: 'id = ?',
       whereArgs: [exerciseId],
     );
+  }
+
+  Future<void> deleteExercise(String id) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('workout_sets', where: 'exercise_id = ?', whereArgs: [id]);
+      await txn.delete('exercises', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
   Future<List<Exercise>> getExercises({bool includeArchived = false}) async {
