@@ -26,7 +26,6 @@ class HomeScreen extends StatelessWidget {
       return w.startTime.month == now.month && w.startTime.year == now.year;
     }).length;
 
-    final lastWorkout = workouts.isNotEmpty ? workouts.first : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -240,22 +239,6 @@ class HomeScreen extends StatelessWidget {
                         minimumSize: const Size.fromHeight(48),
                       ),
                     ),
-                    if (lastWorkout != null) ...[
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => WorkoutNavigationHelper.repeatWorkout(context, lastWorkout),
-                        icon: const Icon(Icons.replay_rounded, size: 18, color: AppTheme.accentGreen),
-                        label: Text(
-                          'Repeat Last: ${lastWorkout.title ?? "Workout"} (${lastWorkout.sets.length} sets)',
-                          style: const TextStyle(color: AppTheme.textPrimary, fontSize: 13),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppTheme.cardBorder),
-                          minimumSize: const Size.fromHeight(44),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),

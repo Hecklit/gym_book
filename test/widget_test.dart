@@ -12,6 +12,8 @@ import 'package:gym_book/screens/sync_backup_screen.dart';
 import 'package:gym_book/services/workout_provider.dart';
 import 'package:gym_book/widgets/numeric_stepper_field.dart';
 import 'package:gym_book/widgets/set_note_dialog.dart';
+import 'package:gym_book/widgets/workout_calendar_widget.dart';
+import 'package:gym_book/screens/workout_history_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -757,4 +759,56 @@ void main() {
       expect(find.byKey(const ValueKey('app_version_text')), findsOneWidget);
     });
   });
+
+  group('WorkoutCalendarWidget Tests', () {
+    testWidgets('WorkoutCalendarWidget renders minimal 4-month grid with day letters on left', (tester) async {
+      final now = DateTime.now();
+      final workout1 = Workout(
+        id: 'cal_w1',
+        title: 'Morning Push',
+        startTime: now,
+        endTime: now.add(const Duration(minutes: 45)),
+        isCompleted: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: WorkoutCalendarWidget(
+              workouts: [workout1],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify day letters on left side
+      expect(find.text('M'), findsWidgets);
+      expect(find.text('W'), findsWidgets);
+      expect(find.text('F'), findsWidgets);
+
+      // Verify no clutter/titles/buttons
+      expect(find.text('Workout Calendar'), findsNothing);
+      expect(find.byIcon(Icons.calendar_month), findsNothing);
+    });
+
+    testWidgets('WorkoutHistoryScreen embeds WorkoutCalendarWidget at top of Workouts tab', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: const MaterialApp(
+            home: WorkoutHistoryScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WorkoutCalendarWidget), findsOneWidget);
+    });
+  });
 }
+

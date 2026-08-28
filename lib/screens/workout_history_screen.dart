@@ -6,6 +6,7 @@ import '../models/workout.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/workout_navigation_helper.dart';
+import '../widgets/workout_calendar_widget.dart';
 import 'exercise_detail_screen.dart';
 import 'workout_detail_screen.dart';
 
@@ -64,25 +65,36 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
     Map<String, dynamic> exercisesMap,
   ) {
     if (workouts.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.history_outlined, size: 64, color: AppTheme.textMuted),
-            const SizedBox(height: 16),
-            const Text('No workout history yet', style: TextStyle(color: AppTheme.textSecondary, fontSize: 16)),
-            const SizedBox(height: 8),
-            const Text('Completed workouts will appear here', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
-          ],
-        ),
+      return ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        children: [
+          WorkoutCalendarWidget(workouts: workouts),
+          const SizedBox(height: 32),
+          const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.history_outlined, size: 64, color: AppTheme.textMuted),
+                SizedBox(height: 16),
+                Text('No workout history yet', style: TextStyle(color: AppTheme.textSecondary, fontSize: 16)),
+                SizedBox(height: 8),
+                Text('Completed workouts will appear here', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
+              ],
+            ),
+          ),
+        ],
       );
     }
 
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      itemCount: workouts.length,
+      itemCount: workouts.length + 1,
       itemBuilder: (context, index) {
-        final workout = workouts[index];
+        if (index == 0) {
+          return WorkoutCalendarWidget(workouts: workouts);
+        }
+
+        final workout = workouts[index - 1];
         final dateStr = DateFormat('EEE, d MMM yyyy').format(workout.startTime);
         final completedSets = workout.sets.where((s) => s.isCompleted).length;
 
