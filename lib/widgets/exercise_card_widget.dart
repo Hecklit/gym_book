@@ -5,6 +5,7 @@ import '../models/workout_set.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import 'machine_settings_dialog.dart';
+import 'numeric_stepper_field.dart';
 import 'set_note_dialog.dart';
 
 class ExerciseCardWidget extends StatelessWidget {
@@ -25,9 +26,9 @@ class ExerciseCardWidget extends StatelessWidget {
     final unit = provider.weightUnit;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.all(14.0),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -170,16 +171,20 @@ class ExerciseCardWidget extends StatelessWidget {
 
             // Table Header
             const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: EdgeInsets.symmetric(horizontal: 2, vertical: 2),
               child: Row(
                 children: [
-                  SizedBox(width: 24, child: Icon(Icons.drag_indicator, size: 16, color: AppTheme.textMuted)),
-                  SizedBox(width: 32, child: Text('SET', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                  SizedBox(width: 56, child: Text('PREV', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                  Expanded(flex: 3, child: Text('WEIGHT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                  SizedBox(width: 8),
-                  Expanded(flex: 2, child: Text('REPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                  SizedBox(width: 36, child: Center(child: Icon(Icons.check, size: 16, color: AppTheme.textMuted))),
+                  SizedBox(width: 16, child: Icon(Icons.drag_indicator, size: 14, color: AppTheme.textMuted)),
+                  SizedBox(width: 2),
+                  SizedBox(width: 24, child: Text('SET', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
+                  SizedBox(width: 2),
+                  SizedBox(width: 38, child: Text('PREV', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
+                  SizedBox(width: 3),
+                  Expanded(flex: 11, child: Text('WEIGHT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
+                  SizedBox(width: 3),
+                  Expanded(flex: 9, child: Text('REPS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
+                  SizedBox(width: 3),
+                  SizedBox(width: 30, child: Center(child: Icon(Icons.check, size: 15, color: AppTheme.textMuted))),
                 ],
               ),
             ),
@@ -240,7 +245,7 @@ class ExerciseCardWidget extends StatelessWidget {
   }
 }
 
-class _SetRow extends StatefulWidget {
+class _SetRow extends StatelessWidget {
   final int setIndex;
   final WorkoutSet set;
   final WorkoutSet? prevSet;
@@ -259,69 +264,14 @@ class _SetRow extends StatefulWidget {
   });
 
   @override
-  State<_SetRow> createState() => _SetRowState();
-}
-
-class _SetRowState extends State<_SetRow> {
-  late TextEditingController _weightController;
-  late TextEditingController _repsController;
-
-  @override
-  void initState() {
-    super.initState();
-    _weightController = TextEditingController(
-      text: widget.set.weight % 1 == 0 ? widget.set.weight.toInt().toString() : widget.set.weight.toString(),
-    );
-    _repsController = TextEditingController(text: widget.set.reps.toString());
-  }
-
-  @override
-  void didUpdateWidget(covariant _SetRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.set.weight != widget.set.weight) {
-      final text = widget.set.weight % 1 == 0 ? widget.set.weight.toInt().toString() : widget.set.weight.toString();
-      if (_weightController.text != text) {
-        _weightController.text = text;
-      }
-    }
-    if (oldWidget.set.reps != widget.set.reps) {
-      if (_repsController.text != widget.set.reps.toString()) {
-        _repsController.text = widget.set.reps.toString();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _weightController.dispose();
-    _repsController.dispose();
-    super.dispose();
-  }
-
-  void _adjustWeight(double delta) {
-    final current = double.tryParse(_weightController.text) ?? widget.set.weight;
-    final next = (current + delta).clamp(0.0, 999.0);
-    final text = next % 1 == 0 ? next.toInt().toString() : next.toString();
-    _weightController.text = text;
-    context.read<WorkoutProvider>().updateSet(widget.set.id, weight: next);
-  }
-
-  void _adjustReps(int delta) {
-    final current = int.tryParse(_repsController.text) ?? widget.set.reps;
-    final next = (current + delta).clamp(0, 999);
-    _repsController.text = next.toString();
-    context.read<WorkoutProvider>().updateSet(widget.set.id, reps: next);
-  }
-
-  @override
   Widget build(BuildContext context) {
     final provider = context.read<WorkoutProvider>();
-    final isCompleted = widget.set.isCompleted;
+    final isCompleted = set.isCompleted;
 
     return Dismissible(
-      key: Key(widget.set.id),
+      key: Key(set.id),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) => widget.onDelete(),
+      onDismissed: (_) => onDelete(),
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 16),
@@ -329,8 +279,8 @@ class _SetRowState extends State<_SetRow> {
         child: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
       ),
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        margin: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 2),
         decoration: BoxDecoration(
           color: isCompleted ? AppTheme.accentGreen.withValues(alpha: 0.08) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
@@ -341,33 +291,34 @@ class _SetRowState extends State<_SetRow> {
               children: [
                 // Drag Handle
                 ReorderableDragStartListener(
-                  index: widget.setIndex,
+                  index: setIndex,
                   child: const SizedBox(
-                    width: 24,
+                    width: 16,
                     height: 36,
-                    child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 18),
+                    child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 14),
                   ),
                 ),
+                const SizedBox(width: 2),
                 // Set Number
                 GestureDetector(
                   onTap: () {
-                    provider.updateSet(widget.set.id, isWarmup: !widget.set.isWarmup);
+                    provider.updateSet(set.id, isWarmup: !set.isWarmup);
                   },
                   child: SizedBox(
-                    width: 32,
+                    width: 24,
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       decoration: BoxDecoration(
-                        color: widget.set.isWarmup ? AppTheme.accentOrange.withValues(alpha: 0.2) : AppTheme.surfaceBg,
+                        color: set.isWarmup ? AppTheme.accentOrange.withValues(alpha: 0.2) : AppTheme.surfaceBg,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Center(
                         child: Text(
-                          widget.set.isWarmup ? 'W' : '${widget.set.setOrder}',
+                          set.isWarmup ? 'W' : '${set.setOrder}',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: widget.set.isWarmup ? AppTheme.accentOrange : AppTheme.textSecondary,
+                            color: set.isWarmup ? AppTheme.accentOrange : AppTheme.textSecondary,
                           ),
                         ),
                       ),
@@ -375,120 +326,60 @@ class _SetRowState extends State<_SetRow> {
                   ),
                 ),
 
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
 
                 // Previous Set info
                 SizedBox(
-                  width: 56,
+                  width: 38,
                   child: Text(
-                    widget.prevSet != null
-                        ? '${widget.prevSet!.weight % 1 == 0 ? widget.prevSet!.weight.toInt() : widget.prevSet!.weight}x${widget.prevSet!.reps}'
+                    prevSet != null
+                        ? '${prevSet!.weight % 1 == 0 ? prevSet!.weight.toInt() : prevSet!.weight}x${prevSet!.reps}'
                         : '-',
-                    style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                    style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
+                    textAlign: TextAlign.center,
                     maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
 
-                // Weight Input
+                const SizedBox(width: 3),
+
+                // Weight Input with - [num] +
                 Expanded(
-                  flex: 3,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _weightController,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                          decoration: const InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                            isDense: true,
-                          ),
-                          onChanged: (val) {
-                            final w = double.tryParse(val);
-                            if (w != null) {
-                              provider.updateSet(widget.set.id, weight: w);
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          InkWell(
-                            onTap: () => _adjustWeight(2.5),
-                            child: const Icon(Icons.arrow_drop_up, size: 18, color: AppTheme.accentCyan),
-                          ),
-                          InkWell(
-                            onTap: () => _adjustWeight(-2.5),
-                            child: const Icon(Icons.arrow_drop_down, size: 18, color: AppTheme.accentCyan),
-                          ),
-                        ],
-                      ),
-                    ],
+                  flex: 11,
+                  child: WeightStepperField(
+                    initialWeight: set.weight,
+                    onChanged: (w) => provider.updateSet(set.id, weight: w),
                   ),
                 ),
 
-                const SizedBox(width: 6),
+                const SizedBox(width: 3),
 
-                // Reps Input
+                // Reps Input with - [num] +
                 Expanded(
-                  flex: 2,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _repsController,
-                          keyboardType: TextInputType.number,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                          decoration: const InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-                            isDense: true,
-                          ),
-                          onChanged: (val) {
-                            final r = int.tryParse(val);
-                            if (r != null) {
-                              provider.updateSet(widget.set.id, reps: r);
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          InkWell(
-                            onTap: () => _adjustReps(1),
-                            child: const Icon(Icons.arrow_drop_up, size: 18, color: AppTheme.accentCyan),
-                          ),
-                          InkWell(
-                            onTap: () => _adjustReps(-1),
-                            child: const Icon(Icons.arrow_drop_down, size: 18, color: AppTheme.accentCyan),
-                          ),
-                        ],
-                      ),
-                    ],
+                  flex: 9,
+                  child: RepsStepperField(
+                    initialReps: set.reps,
+                    onChanged: (r) => provider.updateSet(set.id, reps: r),
                   ),
                 ),
 
-                const SizedBox(width: 6),
+                const SizedBox(width: 3),
 
                 // Checkmark / Complete Button
                 SizedBox(
-                  width: 36,
-                  height: 36,
+                  width: 30,
+                  height: 30,
                   child: IconButton.filled(
                     onPressed: () {
-                      provider.updateSet(widget.set.id, isCompleted: !widget.set.isCompleted);
+                      provider.updateSet(set.id, isCompleted: !set.isCompleted);
                     },
                     style: IconButton.styleFrom(
                       backgroundColor: isCompleted ? AppTheme.accentGreen : AppTheme.cardBg,
                       foregroundColor: isCompleted ? Colors.black : AppTheme.textMuted,
                       padding: EdgeInsets.zero,
                     ),
-                    icon: Icon(Icons.check, size: 18, color: isCompleted ? Colors.black : AppTheme.textMuted),
+                    icon: Icon(Icons.check, size: 15, color: isCompleted ? Colors.black : AppTheme.textMuted),
                   ),
                 ),
               ],
@@ -499,24 +390,24 @@ class _SetRowState extends State<_SetRow> {
               children: [
                 const SizedBox(width: 36),
                 InkWell(
-                  onTap: widget.onNoteTap,
+                  onTap: onNoteTap,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          widget.set.note != null ? Icons.chat_bubble : Icons.add_comment_outlined,
+                          set.note != null ? Icons.chat_bubble : Icons.add_comment_outlined,
                           size: 11,
-                          color: widget.set.note != null ? AppTheme.accentOrange : AppTheme.textMuted,
+                          color: set.note != null ? AppTheme.accentOrange : AppTheme.textMuted,
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          widget.set.note ?? 'add note',
+                          set.note ?? 'add note',
                           style: TextStyle(
                             fontSize: 10,
-                            color: widget.set.note != null ? AppTheme.accentOrange : AppTheme.textMuted,
-                            fontStyle: widget.set.note != null ? FontStyle.normal : FontStyle.italic,
+                            color: set.note != null ? AppTheme.accentOrange : AppTheme.textMuted,
+                            fontStyle: set.note != null ? FontStyle.normal : FontStyle.italic,
                           ),
                         ),
                       ],

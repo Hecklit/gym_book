@@ -548,7 +548,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
             return Card(
               margin: const EdgeInsets.only(bottom: 14),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -587,15 +587,18 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
 
                     // Table Header
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                       child: Row(
                         children: [
-                          const SizedBox(width: 28, child: Icon(Icons.drag_indicator, size: 16, color: AppTheme.textMuted)),
-                          const SizedBox(width: 32, child: Text('SET', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                          Expanded(flex: 3, child: Text('WEIGHT ($unit)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                          const SizedBox(width: 8),
-                          const Expanded(flex: 2, child: Text('REPS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.textMuted))),
-                          const SizedBox(width: 36),
+                          const SizedBox(width: 16, child: Icon(Icons.drag_indicator, size: 14, color: AppTheme.textMuted)),
+                          const SizedBox(width: 2),
+                          const SizedBox(width: 24, child: Text('SET', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
+                          const SizedBox(width: 3),
+                          Expanded(flex: 11, child: Text('WEIGHT ($unit)', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
+                          const SizedBox(width: 3),
+                          const Expanded(flex: 9, child: Text('REPS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
+                          const SizedBox(width: 3),
+                          const SizedBox(width: 30),
                         ],
                       ),
                     ),
@@ -627,17 +630,18 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                                   ReorderableDragStartListener(
                                     index: index,
                                     child: const SizedBox(
-                                      width: 28,
+                                      width: 16,
                                       height: 36,
-                                      child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 20),
+                                      child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 14),
                                     ),
                                   ),
+                                  const SizedBox(width: 2),
 
                                   // Set Number Badge (Tap to toggle warmup)
                                   GestureDetector(
                                     onTap: () => _updateSet(set.id, isWarmup: !set.isWarmup),
                                     child: SizedBox(
-                                      width: 32,
+                                      width: 24,
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(vertical: 4),
                                         decoration: BoxDecoration(
@@ -648,7 +652,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                                           child: Text(
                                             set.isWarmup ? 'W' : '${set.setOrder}',
                                             style: TextStyle(
-                                              fontSize: 12,
+                                              fontSize: 11,
                                               fontWeight: FontWeight.bold,
                                               color: set.isWarmup ? AppTheme.accentOrange : AppTheme.textSecondary,
                                             ),
@@ -658,33 +662,36 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                                     ),
                                   ),
 
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: 3),
 
                                   // Weight input with quick steppers
                                   Expanded(
-                                    flex: 3,
+                                    flex: 11,
                                     child: WeightStepperField(
                                       initialWeight: set.weight,
                                       onChanged: (w) => _updateSet(set.id, weight: w),
                                     ),
                                   ),
 
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: 3),
 
                                   // Reps input with quick steppers
                                   Expanded(
-                                    flex: 2,
+                                    flex: 9,
                                     child: RepsStepperField(
                                       initialReps: set.reps,
                                       onChanged: (r) => _updateSet(set.id, reps: r),
                                     ),
                                   ),
 
+                                  const SizedBox(width: 3),
+
                                   // Delete Set Button
                                   SizedBox(
-                                    width: 36,
+                                    width: 30,
                                     child: IconButton(
-                                      icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                      padding: EdgeInsets.zero,
+                                      icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
                                       tooltip: 'Delete Set',
                                       onPressed: () => _deleteSet(set.id),
                                     ),

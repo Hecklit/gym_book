@@ -544,15 +544,15 @@ void main() {
 
       expect(find.text('50'), findsOneWidget);
 
-      // Tap increment (arrow_drop_up)
-      await tester.tap(find.byIcon(Icons.arrow_drop_up));
+      // Tap increment (plus icon on right)
+      await tester.tap(find.byIcon(Icons.add));
       await tester.pump();
 
       expect(currentWeight, 52.5);
       expect(find.text('52.5'), findsOneWidget);
 
-      // Tap decrement (arrow_drop_down)
-      await tester.tap(find.byIcon(Icons.arrow_drop_down));
+      // Tap decrement (minus icon on left)
+      await tester.tap(find.byIcon(Icons.remove));
       await tester.pump();
 
       expect(currentWeight, 50.0);
@@ -573,15 +573,15 @@ void main() {
 
       expect(find.text('10'), findsOneWidget);
 
-      // Tap increment
-      await tester.tap(find.byIcon(Icons.arrow_drop_up));
+      // Tap increment (plus icon on right)
+      await tester.tap(find.byIcon(Icons.add));
       await tester.pump();
 
       expect(currentReps, 11);
       expect(find.text('11'), findsOneWidget);
 
-      // Tap decrement
-      await tester.tap(find.byIcon(Icons.arrow_drop_down));
+      // Tap decrement (minus icon on left)
+      await tester.tap(find.byIcon(Icons.remove));
       await tester.pump();
 
       expect(currentReps, 10);
