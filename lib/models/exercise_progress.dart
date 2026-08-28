@@ -62,5 +62,30 @@ class ExerciseProgress {
   bool get isImproved => overallWeightDelta > 0 || (overallWeightDelta == 0 && latestSession.reps > firstSession.reps);
   bool get isLost => overallWeightDelta < 0 || (overallWeightDelta == 0 && latestSession.reps < firstSession.reps);
   bool get isNeutral => overallWeightDelta == 0 && latestSession.reps == firstSession.reps;
+
+  bool isImprovedComparing(SessionBest start) =>
+      latestSession.weight > start.weight ||
+      (latestSession.weight == start.weight && latestSession.reps > start.reps);
+
+  bool isLostComparing(SessionBest start) =>
+      latestSession.weight < start.weight ||
+      (latestSession.weight == start.weight && latestSession.reps < start.reps);
+
+  double oneRmDeltaComparing(SessionBest start) =>
+      latestSession.estimated1RM - start.estimated1RM;
+
+  String formattedDeltaText(SessionBest startSession, String unit) {
+    final weightDelta = latestSession.weight - startSession.weight;
+    final percentDelta = startSession.weight > 0 ? (weightDelta / startSession.weight) * 100 : 0.0;
+    final deltaSign = weightDelta > 0 ? '+' : '';
+    if (weightDelta != 0) {
+      final formattedWeight = weightDelta % 1 == 0 ? weightDelta.toInt() : weightDelta.toStringAsFixed(1);
+      return '$deltaSign$formattedWeight $unit ($deltaSign${percentDelta.toStringAsFixed(1)}%)';
+    } else if (latestSession.reps != startSession.reps) {
+      final repsDiff = latestSession.reps - startSession.reps;
+      return '${repsDiff > 0 ? "+" : ""}$repsDiff reps';
+    }
+    return 'Maintained';
+  }
 }
 

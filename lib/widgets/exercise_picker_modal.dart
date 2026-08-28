@@ -1,71 +1,9 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/exercise.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
-
-class ActiveWorkoutTimerText extends StatefulWidget {
-  final DateTime startTime;
-  final TextStyle? style;
-
-  const ActiveWorkoutTimerText({
-    super.key,
-    required this.startTime,
-    this.style,
-  });
-
-  @override
-  State<ActiveWorkoutTimerText> createState() => _ActiveWorkoutTimerTextState();
-}
-
-class _ActiveWorkoutTimerTextState extends State<ActiveWorkoutTimerText> {
-  Timer? _timer;
-  late Duration _elapsed;
-
-  @override
-  void initState() {
-    super.initState();
-    _elapsed = DateTime.now().difference(widget.startTime);
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {
-          _elapsed = DateTime.now().difference(widget.startTime);
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  String _formatDuration(Duration d) {
-    final hours = d.inHours;
-    final minutes = d.inMinutes % 60;
-    final seconds = d.inSeconds % 60;
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      _formatDuration(_elapsed),
-      style: widget.style ??
-          const TextStyle(
-            fontSize: 12,
-            color: AppTheme.accentGreen,
-            fontWeight: FontWeight.w600,
-            fontFeatures: [FontFeature.tabularFigures()],
-          ),
-    );
-  }
-}
+import 'create_exercise_dialog.dart';
 
 class ExercisePickerModal extends StatefulWidget {
   final List<String> alreadySelectedExerciseIds;
@@ -103,103 +41,19 @@ class ExercisePickerModal extends StatefulWidget {
 class _ExercisePickerModalState extends State<ExercisePickerModal> {
   String _searchQuery = '';
 
-  void _showCreateNewExerciseDialog(BuildContext context) {
-    final nameCtrl = TextEditingController();
-    final settingsCtrl = TextEditingController();
-    String category = 'Legs';
-    String? errorMessage;
-
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          return AlertDialog(
-            backgroundColor: AppTheme.surfaceBg,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Row(
-              children: [
-                Icon(Icons.fitness_center, color: AppTheme.accentGreen, size: 20),
-                SizedBox(width: 8),
-                Text('Create Exercise'),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: nameCtrl,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      hintText: 'Exercise Name (e.g. Incline Press)',
-                      labelText: 'Exercise Name *',
-                      errorText: errorMessage,
-                    ),
-                    onChanged: (val) {
-                      if (errorMessage != null) {
-                        setDialogState(() => errorMessage = null);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: settingsCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'Machine Settings (e.g. Seat 3 Knee 14.5)',
-                      labelText: 'Machine Settings (Optional)',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Muscle Group'),
-                    items: ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Cardio', 'General']
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (val) => category = val ?? 'General',
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-              ElevatedButton(
-                onPressed: () async {
-                  final name = nameCtrl.text.trim();
-                  if (name.isEmpty) {
-                    setDialogState(() => errorMessage = 'Exercise name is required');
-                    return;
-                  }
-                  final provider = context.read<WorkoutProvider>();
-                  final messenger = ScaffoldMessenger.of(context);
-
-                  try {
-                    final ex = await provider.addExercise(
-                      name,
-                      machineSettings: settingsCtrl.text.trim(),
-                      category: category,
-                    );
-                    if (dialogCtx.mounted) {
-                      Navigator.pop(dialogCtx);
-                    }
-                    if (context.mounted) {
-                      Navigator.pop(context); // Close picker bottom sheet
-                    }
-                    widget.onExerciseSelected(ex);
-                    messenger.showSnackBar(
-                      SnackBar(content: Text('Added "${ex.name}" to workout')),
-                    );
-                  } catch (e) {
-                    setDialogState(() => errorMessage = 'Failed to create: $e');
-                  }
-                },
-                child: const Text('Create & Add'),
-              ),
-            ],
-          );
-        },
-      ),
+  void _showCreateNewExerciseDialog(BuildContext context) async {
+    final created = await CreateExerciseDialog.show(
+      context,
+      title: 'Create Exercise',
+      confirmButtonText: 'Create & Add',
     );
+    if (created != null && context.mounted) {
+      Navigator.pop(context); // Close picker bottom sheet
+      widget.onExerciseSelected(created);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Added "${created.name}" to workout')),
+      );
+    }
   }
 
   @override

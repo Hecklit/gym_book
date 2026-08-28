@@ -1,54 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../models/workout.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
+import '../utils/workout_navigation_helper.dart';
 import 'active_workout_screen.dart';
 import 'workout_detail_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
-
-  void _repeatWorkout(BuildContext context, Workout workout) {
-    final provider = context.read<WorkoutProvider>();
-
-    if (provider.isWorkoutActive) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.surfaceBg,
-          title: const Text('Workout In Progress'),
-          content: const Text(
-            'You already have an active workout. Starting a new session will replace your current unfinished workout. Proceed?',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await provider.startWorkoutFromPrevious(workout);
-                if (context.mounted) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
-              child: const Text('Start New Session'),
-            ),
-          ],
-        ),
-      );
-    } else {
-      provider.startWorkoutFromPrevious(workout);
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +167,7 @@ class HomeScreen extends StatelessWidget {
                     if (lastWorkout != null) ...[
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
-                        onPressed: () => _repeatWorkout(context, lastWorkout),
+                        onPressed: () => WorkoutNavigationHelper.repeatWorkout(context, lastWorkout),
                         icon: const Icon(Icons.replay_rounded, size: 18, color: AppTheme.accentGreen),
                         label: Text(
                           'Repeat Last: ${lastWorkout.title ?? "Workout"} (${lastWorkout.sets.length} sets)',
@@ -343,7 +303,7 @@ class HomeScreen extends StatelessWidget {
                         IconButton(
                           icon: const Icon(Icons.replay_rounded, color: AppTheme.accentGreen, size: 22),
                           tooltip: 'Repeat this workout',
-                          onPressed: () => _repeatWorkout(context, workout),
+                          onPressed: () => WorkoutNavigationHelper.repeatWorkout(context, workout),
                         ),
                         const Icon(Icons.chevron_right, color: AppTheme.textMuted),
                       ],

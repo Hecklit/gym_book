@@ -8,6 +8,8 @@ import '../models/workout_set.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/exercise_picker_modal.dart';
+import '../widgets/numeric_stepper_field.dart';
+import '../widgets/set_note_dialog.dart';
 
 class WorkoutEditScreen extends StatefulWidget {
   final Workout workout;
@@ -388,60 +390,6 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     }
   }
 
-  void _showSetNoteDialog(WorkoutSet set) {
-    final controller = TextEditingController(text: set.note ?? '');
-    final quickNotes = ['but not full ROM', 'drop set', 'to failure', 'assisted', 'PR!', 'slow tempo'];
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Set ${set.setOrder} Note'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'e.g. but not full ROM'),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: quickNotes.map((q) {
-                return ActionChip(
-                  label: Text(q),
-                  onPressed: () => controller.text = q,
-                  backgroundColor: AppTheme.cardBg,
-                  labelStyle: const TextStyle(fontSize: 11, color: AppTheme.accentCyan),
-                );
-              }).toList(),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              _updateSet(
-                set.id,
-                note: controller.text.trim().isEmpty ? null : controller.text.trim(),
-              );
-              Navigator.pop(ctx);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<WorkoutProvider>();
@@ -715,7 +663,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                                   // Weight input with quick steppers
                                   Expanded(
                                     flex: 3,
-                                    child: _EditableWeightField(
+                                    child: WeightStepperField(
                                       initialWeight: set.weight,
                                       onChanged: (w) => _updateSet(set.id, weight: w),
                                     ),
@@ -726,7 +674,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                                   // Reps input with quick steppers
                                   Expanded(
                                     flex: 2,
-                                    child: _EditableRepsField(
+                                    child: RepsStepperField(
                                       initialReps: set.reps,
                                       onChanged: (r) => _updateSet(set.id, reps: r),
                                     ),
@@ -748,7 +696,12 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(left: 32, bottom: 4),
                                 child: InkWell(
-                                  onTap: () => _showSetNoteDialog(set),
+                                  onTap: () => SetNoteDialog.show(
+                                    context,
+                                    setOrder: set.setOrder,
+                                    initialNote: set.note,
+                                    onSave: (note) => _updateSet(set.id, note: note),
+                                  ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -814,168 +767,3 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
   }
 }
 
-class _EditableWeightField extends StatefulWidget {
-  final double initialWeight;
-  final ValueChanged<double> onChanged;
-
-  const _EditableWeightField({required this.initialWeight, required this.onChanged});
-
-  @override
-  State<_EditableWeightField> createState() => _EditableWeightFieldState();
-}
-
-class _EditableWeightFieldState extends State<_EditableWeightField> {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(
-      text: widget.initialWeight % 1 == 0 ? widget.initialWeight.toInt().toString() : widget.initialWeight.toString(),
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant _EditableWeightField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialWeight != widget.initialWeight) {
-      final text = widget.initialWeight % 1 == 0 ? widget.initialWeight.toInt().toString() : widget.initialWeight.toString();
-      if (_controller.text != text) {
-        _controller.text = text;
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _adjust(double delta) {
-    final cur = double.tryParse(_controller.text) ?? widget.initialWeight;
-    final next = (cur + delta).clamp(0.0, 999.0);
-    final text = next % 1 == 0 ? next.toInt().toString() : next.toString();
-    _controller.text = text;
-    widget.onChanged(next);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: _controller,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            decoration: const InputDecoration(
-              contentPadding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-              isDense: true,
-            ),
-            onChanged: (val) {
-              final parsed = double.tryParse(val);
-              if (parsed != null) widget.onChanged(parsed);
-            },
-          ),
-        ),
-        const SizedBox(width: 2),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: () => _adjust(2.5),
-              child: const Icon(Icons.arrow_drop_up, size: 18, color: AppTheme.accentCyan),
-            ),
-            InkWell(
-              onTap: () => _adjust(-2.5),
-              child: const Icon(Icons.arrow_drop_down, size: 18, color: AppTheme.accentCyan),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _EditableRepsField extends StatefulWidget {
-  final int initialReps;
-  final ValueChanged<int> onChanged;
-
-  const _EditableRepsField({required this.initialReps, required this.onChanged});
-
-  @override
-  State<_EditableRepsField> createState() => _EditableRepsFieldState();
-}
-
-class _EditableRepsFieldState extends State<_EditableRepsField> {
-  late TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialReps.toString());
-  }
-
-  @override
-  void didUpdateWidget(covariant _EditableRepsField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialReps != widget.initialReps) {
-      if (_controller.text != widget.initialReps.toString()) {
-        _controller.text = widget.initialReps.toString();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _adjust(int delta) {
-    final cur = int.tryParse(_controller.text) ?? widget.initialReps;
-    final next = (cur + delta).clamp(0, 999);
-    _controller.text = next.toString();
-    widget.onChanged(next);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: _controller,
-            keyboardType: TextInputType.number,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            decoration: const InputDecoration(
-              contentPadding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-              isDense: true,
-            ),
-            onChanged: (val) {
-              final parsed = int.tryParse(val);
-              if (parsed != null) widget.onChanged(parsed);
-            },
-          ),
-        ),
-        const SizedBox(width: 2),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            InkWell(
-              onTap: () => _adjust(1),
-              child: const Icon(Icons.arrow_drop_up, size: 18, color: AppTheme.accentCyan),
-            ),
-            InkWell(
-              onTap: () => _adjust(-1),
-              child: const Icon(Icons.arrow_drop_down, size: 18, color: AppTheme.accentCyan),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}

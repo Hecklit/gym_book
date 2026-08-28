@@ -5,6 +5,7 @@ import '../models/workout_set.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import 'machine_settings_dialog.dart';
+import 'set_note_dialog.dart';
 
 class ExerciseCardWidget extends StatelessWidget {
   final Exercise exercise;
@@ -17,62 +18,6 @@ class ExerciseCardWidget extends StatelessWidget {
     required this.sets,
     this.previousSets,
   });
-
-  void _showSetNoteDialog(BuildContext context, WorkoutSet set) {
-    final controller = TextEditingController(text: set.note ?? '');
-    final quickNotes = ['but not full ROM', 'drop set', 'to failure', 'assisted', 'PR!', 'slow tempo'];
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppTheme.surfaceBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Set ${set.setOrder} Note'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'e.g. but not full ROM',
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: quickNotes.map((q) {
-                return ActionChip(
-                  label: Text(q),
-                  onPressed: () => controller.text = q,
-                  backgroundColor: AppTheme.cardBg,
-                  labelStyle: const TextStyle(fontSize: 11, color: AppTheme.accentCyan),
-                );
-              }).toList(),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              context.read<WorkoutProvider>().updateSet(
-                    set.id,
-                    note: controller.text.trim().isEmpty ? null : controller.text.trim(),
-                  );
-              Navigator.pop(ctx);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -259,7 +204,12 @@ class ExerciseCardWidget extends StatelessWidget {
                   set: set,
                   prevSet: prevSet,
                   unit: unit,
-                  onNoteTap: () => _showSetNoteDialog(context, set),
+                  onNoteTap: () => SetNoteDialog.show(
+                    context,
+                    setOrder: set.setOrder,
+                    initialNote: set.note,
+                    onSave: (note) => provider.updateSet(set.id, note: note),
+                  ),
                   onDelete: () => provider.deleteSet(set.id),
                 );
               },

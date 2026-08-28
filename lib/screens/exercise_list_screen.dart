@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/exercise.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/create_exercise_dialog.dart';
 import '../widgets/machine_settings_dialog.dart';
 import 'exercise_detail_screen.dart';
 
@@ -28,116 +29,16 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
     'General',
   ];
 
-  void _showAddExerciseDialog(BuildContext screenContext) {
-    final nameCtrl = TextEditingController();
-    final settingsCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    String category = _selectedCategory == 'All' ? 'Legs' : _selectedCategory;
-    String? errorMessage;
-
-    showDialog(
-      context: screenContext,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          return AlertDialog(
-            backgroundColor: AppTheme.surfaceBg,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('Add Exercise'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    key: const ValueKey('add_exercise_name_field'),
-                    controller: nameCtrl,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      labelText: 'Exercise Name *',
-                      hintText: 'e.g. Incline Bench Press',
-                      errorText: errorMessage,
-                    ),
-                    onChanged: (val) {
-                      if (errorMessage != null) {
-                        setDialogState(() => errorMessage = null);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('add_exercise_settings_field'),
-                    controller: settingsCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Machine Setup (Optional)',
-                      hintText: 'e.g. Seat 3 Knee 14.5 Feet 4',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Category'),
-                    items: _categories
-                        .where((c) => c != 'All')
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                        .toList(),
-                    onChanged: (val) {
-                      setDialogState(() {
-                        category = val ?? 'General';
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('add_exercise_notes_field'),
-                    controller: notesCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Form Notes / Cues',
-                      hintText: 'e.g. Pause at bottom',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-              ElevatedButton(
-                key: const ValueKey('confirm_add_exercise_button'),
-                onPressed: () async {
-                  final name = nameCtrl.text.trim();
-                  if (name.isEmpty) {
-                    setDialogState(() => errorMessage = 'Exercise name is required');
-                    return;
-                  }
-
-                  final provider = screenContext.read<WorkoutProvider>();
-                  final scaffoldMessenger = ScaffoldMessenger.of(screenContext);
-
-                  try {
-                    await provider.addExercise(
-                      name,
-                      category: category,
-                      machineSettings: settingsCtrl.text.trim(),
-                      notes: notesCtrl.text.trim(),
-                    );
-                    if (dialogCtx.mounted) {
-                      Navigator.pop(dialogCtx);
-                    }
-                    if (screenContext.mounted) {
-                      scaffoldMessenger.showSnackBar(
-                        SnackBar(content: Text('Exercise "$name" added!')),
-                      );
-                    }
-                  } catch (e) {
-                    setDialogState(() => errorMessage = 'Failed to add: $e');
-                  }
-                },
-                child: const Text('Add Exercise'),
-              ),
-            ],
-          );
-        },
-      ),
+  void _showAddExerciseDialog(BuildContext screenContext) async {
+    final created = await CreateExerciseDialog.show(
+      screenContext,
+      initialCategory: _selectedCategory,
     );
+    if (created != null && screenContext.mounted) {
+      ScaffoldMessenger.of(screenContext).showSnackBar(
+        SnackBar(content: Text('Exercise "${created.name}" added!')),
+      );
+    }
   }
 
   void _confirmDeleteExercise(BuildContext screenContext, Exercise exercise) {

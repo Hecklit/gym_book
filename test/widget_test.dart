@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:gym_book/database/db_helper.dart';
@@ -6,6 +7,8 @@ import 'package:gym_book/models/exercise_progress.dart';
 import 'package:gym_book/models/workout.dart';
 import 'package:gym_book/models/workout_set.dart';
 import 'package:gym_book/services/workout_provider.dart';
+import 'package:gym_book/widgets/numeric_stepper_field.dart';
+import 'package:gym_book/widgets/set_note_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -451,5 +454,172 @@ void main() {
 
     provider.stopRestTimer();
     expect(provider.isTimerRunning, false);
+  });
+
+  group('ExerciseProgress Domain Model Tests', () {
+    final now = DateTime.now();
+    final exercise = Exercise(id: 'ex-prog-1', name: 'Bench Press', createdAt: now);
+
+    test('correctly calculates progression metrics and formatted text', () {
+      final first = SessionBest(date: now.subtract(const Duration(days: 14)), weight: 100, reps: 8, estimated1RM: 124.0);
+      final prev = SessionBest(date: now.subtract(const Duration(days: 7)), weight: 105, reps: 8, estimated1RM: 130.0);
+      final latest = SessionBest(date: now, weight: 110, reps: 8, estimated1RM: 136.0);
+
+      final progress = ExerciseProgress(
+        exercise: exercise,
+        totalSessions: 3,
+        allTimeMaxWeight: 110,
+        allTimeMax1RM: 136,
+        firstSession: first,
+        previousSession: prev,
+        latestSession: latest,
+      );
+
+      // Comparing against first
+      expect(progress.isImprovedComparing(first), true);
+      expect(progress.isLostComparing(first), false);
+      expect(progress.formattedDeltaText(first, 'kg'), '+10 kg (+10.0%)');
+      expect(progress.oneRmDeltaComparing(first), 12.0);
+
+      // Comparing against prev
+      expect(progress.isImprovedComparing(prev), true);
+      expect(progress.isLostComparing(prev), false);
+      expect(progress.formattedDeltaText(prev, 'kg'), '+5 kg (+4.8%)');
+      expect(progress.oneRmDeltaComparing(prev), 6.0);
+    });
+
+    test('handles reps progression when weight is maintained', () {
+      final first = SessionBest(date: now.subtract(const Duration(days: 7)), weight: 100, reps: 8, estimated1RM: 124.0);
+      final latest = SessionBest(date: now, weight: 100, reps: 10, estimated1RM: 133.0);
+
+      final progress = ExerciseProgress(
+        exercise: exercise,
+        totalSessions: 2,
+        allTimeMaxWeight: 100,
+        allTimeMax1RM: 133,
+        firstSession: first,
+        latestSession: latest,
+      );
+
+      expect(progress.isImprovedComparing(first), true);
+      expect(progress.isLostComparing(first), false);
+      expect(progress.formattedDeltaText(first, 'kg'), '+2 reps');
+    });
+
+    test('handles neutral / maintained session', () {
+      final first = SessionBest(date: now.subtract(const Duration(days: 7)), weight: 100, reps: 8, estimated1RM: 124.0);
+      final latest = SessionBest(date: now, weight: 100, reps: 8, estimated1RM: 124.0);
+
+      final progress = ExerciseProgress(
+        exercise: exercise,
+        totalSessions: 2,
+        allTimeMaxWeight: 100,
+        allTimeMax1RM: 124,
+        firstSession: first,
+        latestSession: latest,
+      );
+
+      expect(progress.isImprovedComparing(first), false);
+      expect(progress.isLostComparing(first), false);
+      expect(progress.formattedDeltaText(first, 'kg'), 'Maintained');
+    });
+  });
+
+  group('NumericStepperField Widget Tests', () {
+    testWidgets('WeightStepperField increments and decrements by 2.5', (tester) async {
+      double currentWeight = 50.0;
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: WeightStepperField(
+            initialWeight: currentWeight,
+            onChanged: (w) => currentWeight = w,
+          ),
+        ),
+      ));
+
+      expect(find.text('50'), findsOneWidget);
+
+      // Tap increment (arrow_drop_up)
+      await tester.tap(find.byIcon(Icons.arrow_drop_up));
+      await tester.pump();
+
+      expect(currentWeight, 52.5);
+      expect(find.text('52.5'), findsOneWidget);
+
+      // Tap decrement (arrow_drop_down)
+      await tester.tap(find.byIcon(Icons.arrow_drop_down));
+      await tester.pump();
+
+      expect(currentWeight, 50.0);
+      expect(find.text('50'), findsOneWidget);
+    });
+
+    testWidgets('RepsStepperField increments and decrements by 1', (tester) async {
+      int currentReps = 10;
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: RepsStepperField(
+            initialReps: currentReps,
+            onChanged: (r) => currentReps = r,
+          ),
+        ),
+      ));
+
+      expect(find.text('10'), findsOneWidget);
+
+      // Tap increment
+      await tester.tap(find.byIcon(Icons.arrow_drop_up));
+      await tester.pump();
+
+      expect(currentReps, 11);
+      expect(find.text('11'), findsOneWidget);
+
+      // Tap decrement
+      await tester.tap(find.byIcon(Icons.arrow_drop_down));
+      await tester.pump();
+
+      expect(currentReps, 10);
+      expect(find.text('10'), findsOneWidget);
+    });
+  });
+
+  group('SetNoteDialog Widget Tests', () {
+    testWidgets('shows dialog and saves note with quick note chips', (tester) async {
+      String? savedNote;
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => SetNoteDialog.show(
+                context,
+                setOrder: 1,
+                initialNote: null,
+                onSave: (note) => savedNote = note,
+              ),
+              child: const Text('Open Note Dialog'),
+            ),
+          ),
+        ),
+      ));
+
+      await tester.tap(find.text('Open Note Dialog'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Set 1 Note'), findsOneWidget);
+      expect(find.text('drop set'), findsOneWidget);
+
+      // Tap quick note chip
+      await tester.tap(find.text('drop set'));
+      await tester.pumpAndSettle();
+
+      // Tap save
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(savedNote, 'drop set');
+    });
   });
 }

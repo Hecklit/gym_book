@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
+import '../widgets/active_workout_timer_text.dart';
 import '../widgets/exercise_card_widget.dart';
 import '../widgets/exercise_picker_modal.dart';
 import '../widgets/rest_timer_widget.dart';

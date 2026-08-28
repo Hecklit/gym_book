@@ -5,7 +5,7 @@ import '../models/exercise_progress.dart';
 import '../models/workout.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
-import 'active_workout_screen.dart';
+import '../utils/workout_navigation_helper.dart';
 import 'exercise_detail_screen.dart';
 import 'workout_detail_screen.dart';
 
@@ -20,46 +20,6 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
   String _selectedCategory = 'All';
   String _searchQuery = '';
   bool _showRecentOnly = false; // false = Overall (first vs latest), true = Recent (last 2 sessions)
-
-  void _repeatWorkout(BuildContext context, Workout workout) {
-    final provider = context.read<WorkoutProvider>();
-
-    if (provider.isWorkoutActive) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.surfaceBg,
-          title: const Text('Workout In Progress'),
-          content: const Text(
-            'You already have an active workout. Starting this workout will replace your current unfinished session. Proceed?',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                await provider.startWorkoutFromPrevious(workout);
-                if (context.mounted) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
-              child: const Text('Start New Session'),
-            ),
-          ],
-        ),
-      );
-    } else {
-      provider.startWorkoutFromPrevious(workout);
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,7 +133,7 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                             constraints: const BoxConstraints(),
                             icon: const Icon(Icons.replay_rounded, color: AppTheme.accentGreen, size: 20),
                             tooltip: 'Repeat this workout',
-                            onPressed: () => _repeatWorkout(context, workout),
+                            onPressed: () => WorkoutNavigationHelper.repeatWorkout(context, workout),
                           ),
                         ],
                       ),
@@ -434,12 +394,8 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
               : p.firstSession;
           final SessionBest endSession = p.latestSession;
 
-          final double weightDelta = endSession.weight - startSession.weight;
-          final double percentDelta = startSession.weight > 0 ? (weightDelta / startSession.weight) * 100 : 0.0;
-          final double oneRmDelta = endSession.estimated1RM - startSession.estimated1RM;
-
-          final bool isPositive = weightDelta > 0 || (weightDelta == 0 && endSession.reps > startSession.reps);
-          final bool isNegative = weightDelta < 0 || (weightDelta == 0 && endSession.reps < startSession.reps);
+          final bool isPositive = p.isImprovedComparing(startSession);
+          final bool isNegative = p.isLostComparing(startSession);
 
           final Color badgeColor = isPositive
               ? AppTheme.accentGreen
@@ -447,12 +403,8 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                   ? Colors.redAccent
                   : AppTheme.textMuted;
 
-          final String deltaSign = weightDelta > 0 ? '+' : '';
-          final String deltaText = weightDelta != 0
-              ? '$deltaSign${weightDelta % 1 == 0 ? weightDelta.toInt() : weightDelta.toStringAsFixed(1)} $unit ($deltaSign${percentDelta.toStringAsFixed(1)}%)'
-              : endSession.reps != startSession.reps
-                  ? '${endSession.reps > startSession.reps ? "+" : ""}${endSession.reps - startSession.reps} reps'
-                  : 'Maintained';
+          final String deltaText = p.formattedDeltaText(startSession, unit);
+          final double oneRmDelta = p.oneRmDeltaComparing(startSession);
 
           return Card(
             margin: const EdgeInsets.only(bottom: 12),
