@@ -70,6 +70,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
   Widget build(BuildContext context) {
     final isWorkoutActive = context.select<WorkoutProvider, bool>((p) => p.isWorkoutActive);
     final activeExercisesCount = context.select<WorkoutProvider, int>((p) => p.activeExercises.length);
+    final isBackupOverdue = context.select<WorkoutProvider, bool>((p) => p.isBackupOverdue);
 
     return Scaffold(
       body: IndexedStack(
@@ -129,25 +130,37 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           BottomNavigationBar(
             currentIndex: _currentIndex,
             onTap: (index) => setState(() => _currentIndex = index),
-            items: const [
-              BottomNavigationBarItem(
+            items: [
+              const BottomNavigationBarItem(
                 icon: Icon(Icons.home_outlined),
                 activeIcon: Icon(Icons.home),
                 label: 'Home',
               ),
-              BottomNavigationBarItem(
+              const BottomNavigationBarItem(
                 icon: Icon(Icons.fitness_center_outlined),
                 activeIcon: Icon(Icons.fitness_center),
                 label: 'Exercises',
               ),
-              BottomNavigationBarItem(
+              const BottomNavigationBarItem(
                 icon: Icon(Icons.history_outlined),
                 activeIcon: Icon(Icons.history),
                 label: 'History',
               ),
               BottomNavigationBarItem(
-                icon: Icon(Icons.cloud_outlined),
-                activeIcon: Icon(Icons.cloud),
+                icon: isBackupOverdue
+                    ? const Badge(
+                        smallSize: 8,
+                        backgroundColor: AppTheme.accentOrange,
+                        child: Icon(Icons.cloud_outlined),
+                      )
+                    : const Icon(Icons.cloud_outlined),
+                activeIcon: isBackupOverdue
+                    ? const Badge(
+                        smallSize: 8,
+                        backgroundColor: AppTheme.accentOrange,
+                        child: Icon(Icons.cloud),
+                      )
+                    : const Icon(Icons.cloud),
                 label: 'Cloud & Sync',
               ),
             ],

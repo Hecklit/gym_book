@@ -59,11 +59,35 @@ class WorkoutProvider extends ChangeNotifier {
   bool get autoStartRestTimer => _autoStartRestTimer;
   bool get vibrateOnTimerEnd => _vibrateOnTimerEnd;
 
+  // Backup Reminder State
+  DateTime? _lastBackupTime;
+  DateTime? _lastReminderDismissedDate;
+
+  DateTime? get lastBackupTime => _lastBackupTime;
+
+  bool get isBackupOverdue {
+    if (_workouts.isEmpty) return false;
+    if (_lastBackupTime == null) return true;
+    return DateTime.now().difference(_lastBackupTime!).inDays >= 5;
+  }
+
+  bool get isBackupReminderVisible {
+    if (!isBackupOverdue) return false;
+    if (_lastReminderDismissedDate == null) return true;
+    return DateTime.now().difference(_lastReminderDismissedDate!).inHours >= 24;
+  }
+
+  int get daysSinceLastBackup {
+    if (_lastBackupTime == null) return -1;
+    return DateTime.now().difference(_lastBackupTime!).inDays;
+  }
+
   // Initialization
   Future<void> init() async {
     await loadSettings();
     await loadExercises();
     await loadWorkouts();
+    await loadBackupStatus();
   }
 
   Future<void> loadSettings() async {
@@ -73,6 +97,36 @@ class WorkoutProvider extends ChangeNotifier {
     _autoStartRestTimer = prefs.getBool('auto_start_rest_timer') ?? true;
     _vibrateOnTimerEnd = prefs.getBool('vibrate_on_timer_end') ?? true;
     notifyListeners();
+  }
+
+  Future<void> loadBackupStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final lastSyncStr = prefs.getString('last_google_drive_sync');
+    if (lastSyncStr != null) {
+      _lastBackupTime = DateTime.tryParse(lastSyncStr);
+    } else {
+      _lastBackupTime = null;
+    }
+
+    final dismissedStr = prefs.getString('last_backup_reminder_dismissed');
+    if (dismissedStr != null) {
+      _lastReminderDismissedDate = DateTime.tryParse(dismissedStr);
+    } else {
+      _lastReminderDismissedDate = null;
+    }
+    notifyListeners();
+  }
+
+  Future<void> dismissBackupReminder() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    _lastReminderDismissedDate = now;
+    await prefs.setString('last_backup_reminder_dismissed', now.toIso8601String());
+    notifyListeners();
+  }
+
+  Future<void> refreshBackupStatus() async {
+    await loadBackupStatus();
   }
 
   Future<void> updateSettings({

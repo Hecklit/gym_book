@@ -6,15 +6,19 @@ import 'package:gym_book/models/exercise.dart';
 import 'package:gym_book/models/exercise_progress.dart';
 import 'package:gym_book/models/workout.dart';
 import 'package:gym_book/models/workout_set.dart';
+import 'package:gym_book/constants/app_version.dart';
+import 'package:gym_book/screens/home_screen.dart';
+import 'package:gym_book/screens/sync_backup_screen.dart';
 import 'package:gym_book/services/workout_provider.dart';
 import 'package:gym_book/widgets/numeric_stepper_field.dart';
 import 'package:gym_book/widgets/set_note_dialog.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
+    databaseFactory = createDatabaseFactoryFfi(noIsolate: true);
   });
 
   test('Workout model calculations for volume and duration', () {
@@ -620,6 +624,137 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(savedNote, 'drop set');
+    });
+  });
+
+  group('5-Day Backup Reminder Tests', () {
+    test('isBackupOverdue is false when workouts list is empty', () {
+      final provider = WorkoutProvider();
+      expect(provider.workouts.isEmpty, true);
+      expect(provider.isBackupOverdue, false);
+      expect(provider.isBackupReminderVisible, false);
+    });
+
+    test('isBackupOverdue logic with workouts and timestamps', () async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      // Existing workouts in test DB and no backup recorded -> overdue!
+      expect(provider.workouts.isNotEmpty, true);
+      expect(provider.lastBackupTime, null);
+      expect(provider.isBackupOverdue, true);
+      expect(provider.isBackupReminderVisible, true);
+      expect(provider.daysSinceLastBackup, -1);
+
+      // Simulate backup done 2 days ago
+      final prefs = await SharedPreferences.getInstance();
+      final twoDaysAgo = DateTime.now().subtract(const Duration(days: 2));
+      await prefs.setString('last_google_drive_sync', twoDaysAgo.toIso8601String());
+      await provider.loadBackupStatus();
+
+      expect(provider.isBackupOverdue, false);
+      expect(provider.isBackupReminderVisible, false);
+      expect(provider.daysSinceLastBackup, 2);
+
+      // Simulate backup done 5 days ago -> overdue!
+      final fiveDaysAgo = DateTime.now().subtract(const Duration(days: 5));
+      await prefs.setString('last_google_drive_sync', fiveDaysAgo.toIso8601String());
+      await provider.loadBackupStatus();
+
+      expect(provider.isBackupOverdue, true);
+      expect(provider.isBackupReminderVisible, true);
+      expect(provider.daysSinceLastBackup, 5);
+
+      // Dismiss reminder -> hidden for 24h
+      await provider.dismissBackupReminder();
+      expect(provider.isBackupOverdue, true);
+      expect(provider.isBackupReminderVisible, false);
+
+      // Simulate dismissed 25 hours ago -> visible again
+      final twentyFiveHoursAgo = DateTime.now().subtract(const Duration(hours: 25));
+      await prefs.setString('last_backup_reminder_dismissed', twentyFiveHoursAgo.toIso8601String());
+      await provider.loadBackupStatus();
+
+      expect(provider.isBackupReminderVisible, true);
+    });
+
+    testWidgets('HomeScreen renders backup banner when overdue and dismisses cleanly', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'last_google_drive_sync': DateTime.now().subtract(const Duration(days: 6)).toIso8601String(),
+      });
+      final provider = WorkoutProvider();
+      await provider.init();
+      await provider.startWorkout(title: 'Overdue Test');
+      await provider.finishWorkout();
+
+      expect(provider.isBackupReminderVisible, true);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: const MaterialApp(
+            home: HomeScreen(),
+          ),
+        ),
+      );
+      for (int i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      // Verify reminder card exists
+      expect(find.byKey(const ValueKey('backup_reminder_card')), findsOneWidget);
+      expect(find.text('Backup Recommended'), findsOneWidget);
+      expect(find.text('Last backup was 6 days ago'), findsOneWidget);
+      expect(find.byKey(const ValueKey('backup_now_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('dismiss_backup_reminder_button')), findsOneWidget);
+
+      // Dismiss it
+      await tester.tap(find.byKey(const ValueKey('dismiss_backup_reminder_button')));
+      for (int i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.byKey(const ValueKey('backup_reminder_card')), findsNothing);
+      expect(provider.isBackupReminderVisible, false);
+    });
+  });
+
+  group('AppVersion and SyncBackupScreen Version Display Tests', () {
+    test('AppVersion follows semantic versioning format', () {
+      expect(AppVersion.version, matches(r'^\d+\.\d+\.\d+$'));
+      expect(AppVersion.displayVersion, 'v${AppVersion.version}');
+      expect(AppVersion.buildNumber, isPositive);
+    });
+
+    testWidgets('SyncBackupScreen displays app version badge and footer', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: const MaterialApp(
+            home: SyncBackupScreen(),
+          ),
+        ),
+      );
+      for (int i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      // App version in AppBar
+      expect(find.text(AppVersion.displayVersion), findsOneWidget);
+
+      // Scroll to footer in ListView
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('app_version_text')),
+        500.0,
+      );
+
+      expect(find.text('GymBook ${AppVersion.displayVersion}'), findsOneWidget);
+      expect(find.byKey(const ValueKey('app_version_text')), findsOneWidget);
     });
   });
 }

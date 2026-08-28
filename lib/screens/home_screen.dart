@@ -5,6 +5,7 @@ import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/workout_navigation_helper.dart';
 import 'active_workout_screen.dart';
+import 'sync_backup_screen.dart';
 import 'workout_detail_screen.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -52,6 +53,81 @@ class HomeScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           children: [
+            // 5-Day Backup Reminder Banner
+            if (provider.isBackupReminderVisible) ...[
+              Card(
+                key: const ValueKey('backup_reminder_card'),
+                color: AppTheme.accentOrange.withValues(alpha: 0.12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: AppTheme.accentOrange.withValues(alpha: 0.5), width: 1),
+                ),
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.accentOrange.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.cloud_upload_outlined, color: AppTheme.accentOrange, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Backup Recommended',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppTheme.textPrimary),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              provider.daysSinceLastBackup >= 0
+                                  ? 'Last backup was ${provider.daysSinceLastBackup} days ago'
+                                  : 'No backups recorded yet',
+                              style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        key: const ValueKey('backup_now_button'),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const SyncBackupScreen()),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppTheme.accentOrange.withValues(alpha: 0.2),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          minimumSize: const Size(0, 32),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text(
+                          'Backup',
+                          style: TextStyle(color: AppTheme.accentOrange, fontWeight: FontWeight.bold, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey('dismiss_backup_reminder_button'),
+                        icon: const Icon(Icons.close, size: 18, color: AppTheme.textMuted),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        tooltip: 'Dismiss for 24h',
+                        onPressed: () => provider.dismissBackupReminder(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
             // Active Workout Banner if session in progress
             if (isWorkoutActive) ...[
               Card(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../constants/app_version.dart';
 import '../database/db_helper.dart';
 import '../services/drive_sync_service.dart';
 import '../services/workout_provider.dart';
@@ -35,9 +36,11 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
 
   Future<void> _backupToDrive() async {
     final messenger = ScaffoldMessenger.of(context);
+    final provider = context.read<WorkoutProvider>();
     setState(() => _isSyncing = true);
     final success = await _driveService.backupToGoogleDrive();
     final timeStr = await _driveService.getLastSyncTime();
+    await provider.refreshBackupStatus();
     if (mounted) {
       setState(() {
         _isSyncing = false;
@@ -66,6 +69,7 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
       await provider.loadExerciseProgress();
     }
     final timeStr = await _driveService.getLastSyncTime();
+    await provider.refreshBackupStatus();
     if (mounted) {
       setState(() {
         _isSyncing = false;
@@ -96,6 +100,29 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Google Drive & Settings'),
+        actions: [
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardBg,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: AppTheme.cardBorder),
+                ),
+                child: Text(
+                  AppVersion.displayVersion,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textSecondary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -138,26 +165,50 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
                   ),
                   const SizedBox(height: 12),
 
-                  if (_lastSyncTime != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppTheme.cardBg,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.check_circle_outline, size: 14, color: AppTheme.accentGreen),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Last Backup: ${DateFormat('dd MMM yyyy, HH:mm').format(DateTime.parse(_lastSyncTime!))}',
-                            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                  Builder(
+                    builder: (context) {
+                      final provider = context.watch<WorkoutProvider>();
+                      final bool isOverdue = provider.isBackupOverdue;
+
+                      if (_lastSyncTime == null && !isOverdue) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isOverdue ? AppTheme.accentOrange.withValues(alpha: 0.15) : AppTheme.cardBg,
+                            borderRadius: BorderRadius.circular(8),
+                            border: isOverdue ? Border.all(color: AppTheme.accentOrange.withValues(alpha: 0.4)) : null,
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
+                          child: Row(
+                            children: [
+                              Icon(
+                                isOverdue ? Icons.warning_amber_rounded : Icons.check_circle_outline,
+                                size: 14,
+                                color: isOverdue ? AppTheme.accentOrange : AppTheme.accentGreen,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  _lastSyncTime != null
+                                      ? 'Last Backup: ${DateFormat('dd MMM yyyy, HH:mm').format(DateTime.parse(_lastSyncTime!))}${isOverdue ? ' • Overdue (> 5 days)' : ''}'
+                                      : 'No backups recorded yet • Backup recommended',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isOverdue ? AppTheme.accentOrange : AppTheme.textSecondary,
+                                    fontWeight: isOverdue ? FontWeight.bold : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
 
                   Row(
                     children: [
@@ -306,6 +357,21 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
             label: const Text('Reset Database to Defaults', style: TextStyle(color: Colors.redAccent)),
             style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent)),
           ),
+          const SizedBox(height: 28),
+
+          // App Version Footer
+          Center(
+            child: Text(
+              'GymBook ${AppVersion.displayVersion}',
+              key: const ValueKey('app_version_text'),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppTheme.textMuted,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
         ],
       ),
     );
