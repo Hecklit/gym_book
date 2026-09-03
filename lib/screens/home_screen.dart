@@ -85,9 +85,13 @@ class HomeScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              provider.daysSinceLastBackup >= 0
-                                  ? 'Last backup was ${provider.daysSinceLastBackup} days ago'
-                                  : 'No backups recorded yet',
+                              provider.hasWorkoutsAfterBackup
+                                  ? (provider.lastBackupTime != null
+                                      ? 'New workouts logged since last backup'
+                                      : 'No backups recorded yet')
+                                  : (provider.daysSinceLastBackup >= 0
+                                      ? 'Last backup was ${provider.daysSinceLastBackup} days ago'
+                                      : 'No backups recorded yet'),
                               style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
                             ),
                           ],

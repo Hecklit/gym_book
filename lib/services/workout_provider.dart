@@ -97,10 +97,18 @@ class WorkoutProvider extends ChangeNotifier {
 
   DateTime? get lastBackupTime => _lastBackupTime;
 
+  bool get hasWorkoutsAfterBackup {
+    if (_workouts.isEmpty) return false;
+    if (_lastBackupTime == null) return true;
+    return _workouts.any((w) => w.startTime.isAfter(_lastBackupTime!));
+  }
+
   bool get isBackupOverdue {
     if (_workouts.isEmpty) return false;
     if (_lastBackupTime == null) return true;
-    return DateTime.now().difference(_lastBackupTime!).inDays >= 5;
+    final hasNewWorkouts = hasWorkoutsAfterBackup;
+    final isStale = DateTime.now().difference(_lastBackupTime!).inDays >= 5;
+    return hasNewWorkouts || isStale;
   }
 
   bool get isBackupReminderVisible {

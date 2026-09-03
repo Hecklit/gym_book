@@ -1,8 +1,39 @@
 import '../models/exercise.dart';
 import '../models/exercise_progress.dart';
 
-/// Pure domain calculation service for 1RM estimation and exercise progression metrics.
-/// Decoupled from SQLite or platform dependencies for isolated unit testing.
+/// Aggregated stats for an exercise in a single workout session.
+class ExerciseWorkoutStats {
+  final String workoutId;
+  final DateTime date;
+
+  /// 1. Highest weight lifted in this workout session (regardless of reps).
+  final double highestWeight;
+  final int highestWeightReps;
+
+  /// 2. Total volume performed in this workout session = sum(weight * reps).
+  final double totalVolume;
+  final int totalSets;
+
+  /// 3. Highest volume achieved in a single set = max(weight * reps).
+  final double highestSetVolume;
+  final double highestSetVolumeWeight;
+  final int highestSetVolumeReps;
+
+  const ExerciseWorkoutStats({
+    required this.workoutId,
+    required this.date,
+    required this.highestWeight,
+    required this.highestWeightReps,
+    required this.totalVolume,
+    required this.totalSets,
+    required this.highestSetVolume,
+    required this.highestSetVolumeWeight,
+    required this.highestSetVolumeReps,
+  });
+}
+
+/// Pure domain calculation service for 1RM estimation, exercise progression metrics,
+/// and session statistics. Decoupled from SQLite or platform dependencies for isolated unit testing.
 class ProgressionCalculator {
   const ProgressionCalculator._();
 
@@ -12,6 +43,85 @@ class ProgressionCalculator {
     if (weight <= 0 || reps <= 0) return 0.0;
     if (reps == 1) return weight;
     return weight * (1.0 + (reps / 30.0));
+  }
+
+  /// Transforms raw sets for a single exercise into a chronologically ordered
+  /// list of [ExerciseWorkoutStats].
+  static List<ExerciseWorkoutStats> computeExerciseWorkoutStats(List<Map<String, dynamic>> rawSets) {
+    if (rawSets.isEmpty) return [];
+
+    // Group sets by workout_id
+    final Map<String, List<Map<String, dynamic>>> byWorkout = {};
+    for (final r in rawSets) {
+      final wId = r['workout_id'] as String?;
+      if (wId != null) {
+        byWorkout.putIfAbsent(wId, () => []).add(r);
+      }
+    }
+
+    final List<ExerciseWorkoutStats> statsList = [];
+
+    for (final entry in byWorkout.entries) {
+      final wId = entry.key;
+      final sets = entry.value;
+      if (sets.isEmpty) continue;
+
+      final date = DateTime.fromMillisecondsSinceEpoch(sets.first['start_time'] as int);
+
+      double highestWeight = 0;
+      int highestWeightReps = 0;
+
+      double totalVolume = 0;
+      int totalSets = 0;
+
+      double highestSetVolume = 0;
+      double highestSetVolumeWeight = 0;
+      int highestSetVolumeReps = 0;
+
+      for (final s in sets) {
+        final weight = (s['weight'] as num).toDouble();
+        final reps = s['reps'] as int;
+        final isWarmup = (s['is_warmup'] as int? ?? 0) == 1;
+
+        // Skip warmup sets for core statistical progression
+        if (isWarmup) continue;
+
+        totalSets++;
+        final setVolume = weight * reps;
+        totalVolume += setVolume;
+
+        // 1. Highest weight (no matter how many reps)
+        if (weight > highestWeight || (weight == highestWeight && reps > highestWeightReps)) {
+          highestWeight = weight;
+          highestWeightReps = reps;
+        }
+
+        // 3. Highest volume per single set
+        if (setVolume > highestSetVolume) {
+          highestSetVolume = setVolume;
+          highestSetVolumeWeight = weight;
+          highestSetVolumeReps = reps;
+        }
+      }
+
+      if (totalSets > 0) {
+        statsList.add(ExerciseWorkoutStats(
+          workoutId: wId,
+          date: date,
+          highestWeight: highestWeight,
+          highestWeightReps: highestWeightReps,
+          totalVolume: totalVolume,
+          totalSets: totalSets,
+          highestSetVolume: highestSetVolume,
+          highestSetVolumeWeight: highestSetVolumeWeight,
+          highestSetVolumeReps: highestSetVolumeReps,
+        ));
+      }
+    }
+
+    // Sort chronologically ascending (oldest to newest) for chart plotting
+    statsList.sort((a, b) => a.date.compareTo(b.date));
+    return statsList;
   }
 
   /// Transforms raw set records into aggregated [ExerciseProgress] domain models.

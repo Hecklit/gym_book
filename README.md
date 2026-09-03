@@ -22,11 +22,11 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **Safe Navigation**: Guarded navigation helper alerts the user before overwriting an active workout session.
 
 ### 📊 Interactive Progression & Analytics
-- **Visual Progression Charts**: Interactive graphs powered by `fl_chart` illustrating strength progress over time.
-- **Multi-Metric Tracking**: Filter by exercise and category to visualize:
-  - **Max Weight** per session
-  - **Estimated 1RM** (Brzycki formula via decoupled `ProgressionCalculator`)
-  - **Total Volume** per workout
+- **3-Tab Exercise Inspection Graphs**: Dedicated tabs when inspecting any exercise in the library or history:
+  1. **Highest Weight**: Tracks maximum weight lifted per workout session regardless of reps.
+  2. **Workout Volume**: Tracks total session load `sum(weight * reps)` over time.
+  3. **Highest Volume per Set**: Tracks single-set work capacity `max(weight * reps)` per workout.
+- **Visual Progression Charts**: Interactive graphs powered by `fl_chart` with customized tooltips, min/max Y axis bounds, and matching gradient fills.
 - **Progressive Overload Comparison**: Detailed session log cards comparing each performance against the previous session with color-coded deltas (e.g., `+2.5 kg (+3.2%)`, `+2 reps`, 1RM delta).
 - **Workout Focus Classification**: Categorize sessions by **Full Body**, **Upper Body**, **Leg day**, or **Skill** with color-coded badges and GitHub-style calendar heatmaps.
 
@@ -61,7 +61,7 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **Data Visualization**: [fl_chart](https://pub.dev/packages/fl_chart)
 - **File Sharing & Cloud Sync**: `share_plus` and `file_picker`
 - **Sensory Feedback**: `audioplayers` for synthesized audio alerts and native system haptics
-- **Testing**: Comprehensive Unit, Widget (`test/widget_test.dart`), and on-device Integration Tests (`integration_test/app_test.dart`)
+- **Testing**: Fast, comprehensive unit and widget test suite (`test/widget_test.dart` and `test/e2e_core_user_paths_test.dart`)
 
 ---
 

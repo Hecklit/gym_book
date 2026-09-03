@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.14] - 2026-09-03
+### Added
+- **3-Tab Exercise Progression Statistics**:
+  - Upgraded `ExerciseDetailScreen` with a 3-tab segmented graph selector:
+    1. **Highest Weight per Workout**: Tracks maximum weight lifted per session regardless of reps.
+    2. **Volume per Workout**: Tracks total load $\sum(\text{weight} \times \text{reps})$ per workout session.
+    3. **Highest Volume per Set**: Tracks single-set peak work capacity $\max(\text{weight} \times \text{reps})$ per session.
+  - Interactive `LineChart` progression graphs with customized tooltips, min/max Y axis bounds, and matching gradient fills.
+  - Tab-specific PR cards with delta comparisons and all-time records.
+  - Pure domain aggregator `ProgressionCalculator.computeExerciseWorkoutStats`.
+- **Post-Workout Backup Reminders & Data Loss Prevention**:
+  - Automatically flags when unbacked-up workouts are present (`hasWorkoutsAfterBackup`).
+  - Added post-workout notification SnackBar upon finishing a workout with direct 1-tap `Backup Now` button.
+  - Home screen banner and Cloud & Sync status badge indicate when new workouts have been recorded since the last backup.
+### Removed
+- **Integration Test Overhead**: Removed `integration_test` dependency and runner to streamline build times and development iteration.
+
+---
+
 ## [1.0.13] - 2026-09-03
 ### Added
 - **Toggleable Read-Only Mode for Exercises**: Added lock/unlock toggle to exercise cards during active workouts to prevent accidental modification of completed sets, weights, reps, notes, checkmarks, drag handles, or set deletion.

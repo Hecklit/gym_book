@@ -194,7 +194,7 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
                               Expanded(
                                 child: Text(
                                   _lastSyncTime != null
-                                      ? 'Last Backup: ${DateFormat('dd MMM yyyy, HH:mm').format(DateTime.parse(_lastSyncTime!))}${isOverdue ? ' • Overdue (> 5 days)' : ''}'
+                                      ? 'Last Backup: ${DateFormat('dd MMM yyyy, HH:mm').format(DateTime.parse(_lastSyncTime!))}${provider.hasWorkoutsAfterBackup ? ' • New workouts since backup' : (isOverdue ? ' • Overdue (> 5 days)' : '')}'
                                       : 'No backups recorded yet • Backup recommended',
                                   style: TextStyle(
                                     fontSize: 11,

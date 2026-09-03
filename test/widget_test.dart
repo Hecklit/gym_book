@@ -15,6 +15,8 @@ import 'package:gym_book/widgets/numeric_stepper_field.dart';
 import 'package:gym_book/widgets/set_note_dialog.dart';
 import 'package:gym_book/widgets/workout_calendar_widget.dart';
 import 'package:gym_book/widgets/workout_focus_selector.dart';
+import 'package:gym_book/domain/progression_calculator.dart';
+import 'package:gym_book/screens/exercise_detail_screen.dart';
 import 'package:gym_book/screens/workout_history_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -398,7 +400,7 @@ void main() {
     await db.insertWorkout(w1);
     await db.insertWorkout(w2);
 
-    final fetched = await db.getWorkouts(limit: 10);
+    final fetched = await db.getWorkouts(limit: 100);
     expect(fetched.any((w) => w.id == 'w-batch-1'), true);
     expect(fetched.any((w) => w.id == 'w-batch-2'), true);
 
@@ -648,21 +650,22 @@ void main() {
       // Existing workouts in test DB and no backup recorded -> overdue!
       expect(provider.workouts.isNotEmpty, true);
       expect(provider.lastBackupTime, null);
+      expect(provider.hasWorkoutsAfterBackup, true);
       expect(provider.isBackupOverdue, true);
       expect(provider.isBackupReminderVisible, true);
       expect(provider.daysSinceLastBackup, -1);
 
-      // Simulate backup done 2 days ago
+      // Simulate backup done in the future (after all current workouts)
       final prefs = await SharedPreferences.getInstance();
-      final twoDaysAgo = DateTime.now().subtract(const Duration(days: 2));
-      await prefs.setString('last_google_drive_sync', twoDaysAgo.toIso8601String());
+      final afterWorkouts = DateTime.now().add(const Duration(minutes: 5));
+      await prefs.setString('last_google_drive_sync', afterWorkouts.toIso8601String());
       await provider.loadBackupStatus();
 
+      expect(provider.hasWorkoutsAfterBackup, false);
       expect(provider.isBackupOverdue, false);
       expect(provider.isBackupReminderVisible, false);
-      expect(provider.daysSinceLastBackup, 2);
 
-      // Simulate backup done 5 days ago -> overdue!
+      // Simulate backup done 5 days ago with no workouts after -> overdue due to stale age
       final fiveDaysAgo = DateTime.now().subtract(const Duration(days: 5));
       await prefs.setString('last_google_drive_sync', fiveDaysAgo.toIso8601String());
       await provider.loadBackupStatus();
@@ -710,7 +713,7 @@ void main() {
       // Verify reminder card exists
       expect(find.byKey(const ValueKey('backup_reminder_card')), findsOneWidget);
       expect(find.text('Backup Recommended'), findsOneWidget);
-      expect(find.text('Last backup was 6 days ago'), findsOneWidget);
+      expect(find.text('New workouts logged since last backup'), findsOneWidget);
       expect(find.byKey(const ValueKey('backup_now_button')), findsOneWidget);
       expect(find.byKey(const ValueKey('dismiss_backup_reminder_button')), findsOneWidget);
 
@@ -973,6 +976,135 @@ void main() {
       expect(find.text('Add Set'), findsOneWidget);
     });
   });
+
+  group('Exercise Progression Stats & 3-Tab Graphs', () {
+    test('ProgressionCalculator.computeExerciseWorkoutStats calculates all 3 metrics accurately', () {
+      final now = DateTime(2026, 9, 1, 10, 0);
+      final rawSets = [
+        // Workout 1
+        {
+          'workout_id': 'w1',
+          'start_time': now.subtract(const Duration(days: 7)).millisecondsSinceEpoch,
+          'weight': 60.0,
+          'reps': 10,
+          'is_warmup': 1, // Should be ignored
+        },
+        {
+          'workout_id': 'w1',
+          'start_time': now.subtract(const Duration(days: 7)).millisecondsSinceEpoch,
+          'weight': 80.0,
+          'reps': 8,
+          'is_warmup': 0, // Vol = 640
+        },
+        {
+          'workout_id': 'w1',
+          'start_time': now.subtract(const Duration(days: 7)).millisecondsSinceEpoch,
+          'weight': 90.0,
+          'reps': 6,
+          'is_warmup': 0, // Vol = 540
+        },
+        // Workout 2
+        {
+          'workout_id': 'w2',
+          'start_time': now.millisecondsSinceEpoch,
+          'weight': 85.0,
+          'reps': 10,
+          'is_warmup': 0, // Vol = 850
+        },
+        {
+          'workout_id': 'w2',
+          'start_time': now.millisecondsSinceEpoch,
+          'weight': 100.0,
+          'reps': 4,
+          'is_warmup': 0, // Vol = 400
+        },
+      ];
+
+      final stats = ProgressionCalculator.computeExerciseWorkoutStats(rawSets);
+
+      expect(stats.length, 2);
+
+      // Workout 1 Verification
+      expect(stats[0].workoutId, 'w1');
+      expect(stats[0].highestWeight, 90.0);
+      expect(stats[0].highestWeightReps, 6);
+      expect(stats[0].totalVolume, 1180.0); // 80*8 + 90*6 = 640 + 540 = 1180
+      expect(stats[0].totalSets, 2);
+      expect(stats[0].highestSetVolume, 640.0);
+      expect(stats[0].highestSetVolumeWeight, 80.0);
+      expect(stats[0].highestSetVolumeReps, 8);
+
+      // Workout 2 Verification
+      expect(stats[1].workoutId, 'w2');
+      expect(stats[1].highestWeight, 100.0);
+      expect(stats[1].highestWeightReps, 4);
+      expect(stats[1].totalVolume, 1250.0); // 85*10 + 100*4 = 850 + 400 = 1250
+      expect(stats[1].totalSets, 2);
+      expect(stats[1].highestSetVolume, 850.0);
+      expect(stats[1].highestSetVolumeWeight, 85.0);
+      expect(stats[1].highestSetVolumeReps, 10);
+    });
+
+    testWidgets('ExerciseDetailScreen renders 3 tabs and switches graphs and stats', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      final ex = await provider.addExercise('Tab Test Exercise ${DateTime.now().microsecondsSinceEpoch}');
+
+      // Log 2 workouts with completed sets to test tab switching and graphs
+      await provider.startWorkout(title: 'Workout 1');
+      await provider.addExerciseToActiveWorkout(ex);
+      final set1 = provider.activeWorkout!.sets.firstWhere((s) => s.exerciseId == ex.id);
+      provider.updateSet(set1.id, weight: 80.0, reps: 10, isCompleted: true);
+      await provider.finishWorkout();
+
+      await provider.startWorkout(title: 'Workout 2');
+      await provider.addExerciseToActiveWorkout(ex);
+      final set2 = provider.activeWorkout!.sets.firstWhere((s) => s.exerciseId == ex.id);
+      provider.updateSet(set2.id, weight: 90.0, reps: 8, isCompleted: true);
+      await provider.finishWorkout();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: ChangeNotifierProvider.value(
+            value: provider,
+            child: ExerciseDetailScreen(exercise: ex),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify all 3 tab buttons are present
+      expect(find.text('Highest Weight'), findsWidgets);
+      expect(find.text('Workout Volume'), findsWidgets);
+      expect(find.text('Best Set Vol.'), findsWidgets);
+
+      // Initially on Highest Weight Tab
+      expect(find.text('ALL-TIME MAX WEIGHT'), findsOneWidget);
+      expect(find.text('Highest Weight per Workout'), findsOneWidget);
+
+      // Switch to Workout Volume Tab
+      await tester.tap(find.text('Workout Volume'));
+      await tester.pumpAndSettle();
+      expect(find.text('PEAK WORKOUT VOLUME'), findsOneWidget);
+      expect(find.text('Volume per Workout'), findsOneWidget);
+
+      // Switch to Best Set Volume Tab
+      await tester.tap(find.text('Best Set Vol.'));
+      await tester.pumpAndSettle();
+      expect(find.text('PEAK SET VOLUME'), findsOneWidget);
+      expect(find.text('Highest Volume per Set'), findsOneWidget);
+
+      // Switch back to Highest Weight Tab
+      await tester.tap(find.text('Highest Weight').first);
+      await tester.pumpAndSettle();
+      expect(find.text('ALL-TIME MAX WEIGHT'), findsOneWidget);
+      expect(find.text('Highest Weight per Workout'), findsOneWidget);
+    });
+  });
 }
+
 
 
