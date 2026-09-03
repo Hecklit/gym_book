@@ -25,6 +25,11 @@ class ExerciseCardWidget extends StatelessWidget {
     final provider = context.watch<WorkoutProvider>();
     final unit = provider.weightUnit;
 
+    final currentVolume = sets.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps));
+    final previousVolume = previousSets != null && previousSets!.isNotEmpty
+        ? previousSets!.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps))
+        : null;
+
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Padding(
@@ -238,8 +243,146 @@ class ExerciseCardWidget extends StatelessWidget {
                 ),
               ],
             ),
+
+            const SizedBox(height: 8),
+
+            // Exercise Volume Footer (Expected / Current vs Previous)
+            // Exercise Volume Footer (Always 2 Lines)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppTheme.cardBorder.withValues(alpha: 0.6)),
+              ),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Expected / Current Volume
+                  // Line 1: Current / Expected Volume
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Icon(Icons.fitness_center, size: 13, color: AppTheme.textMuted),
+                      const SizedBox(width: 4),
+                      const Text(
+                        'Volume: ',
+                        style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                      const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.fitness_center, size: 13, color: AppTheme.textMuted),
+                          SizedBox(width: 5),
+                          Text(
+                            'Current Volume (expected)',
+                            style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '${_formatVolume(currentVolume)} $unit',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                      ),
+                      const SizedBox(width: 3),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  // Line 2: Previous Volume & Progression
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        '(expected)',
+                        style: TextStyle(fontSize: 10, color: AppTheme.textMuted, fontStyle: FontStyle.italic),
+                        'Previous Volume',
+                        style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                      ),
+                      if (previousVolume != null && previousVolume > 0)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${_formatVolume(previousVolume)} $unit',
+                              style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                            ),
+                            const SizedBox(width: 6),
+                            _buildVolumeDeltaBadge(currentVolume, previousVolume),
+                          ],
+                        )
+                      else
+                        const Text(
+                          '—',
+                          style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                        ),
+                    ],
+                  ),
+                  // Previous Volume & Delta
+                  if (previousVolume != null && previousVolume > 0) ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Prev: ${_formatVolume(previousVolume)} $unit',
+                          style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                        ),
+                        const SizedBox(width: 6),
+                        _buildVolumeDeltaBadge(currentVolume, previousVolume),
+                      ],
+                    ),
+                  ] else ...[
+                    const Text(
+                      'Prev: —',
+                      style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  static String _formatVolume(double volume) {
+    if (volume % 1 == 0) {
+      return volume.toInt().toString();
+    }
+    return volume.toStringAsFixed(1);
+  }
+
+  static Widget _buildVolumeDeltaBadge(double current, double prev) {
+    final delta = current - prev;
+    final percent = prev > 0 ? (delta / prev) * 100 : 0.0;
+    final isPositive = delta > 0;
+    final isNegative = delta < 0;
+
+    final color = isPositive
+        ? AppTheme.accentGreen
+        : (isNegative ? Colors.orangeAccent : AppTheme.textMuted);
+
+    final sign = isPositive ? '+' : '';
+    final deltaStr = delta % 1 == 0 ? delta.toInt().toString() : delta.toStringAsFixed(1);
+    final text = '$sign$deltaStr ($sign${percent.toStringAsFixed(1)}%)';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withValues(alpha: 0.4), width: 0.8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
       ),
     );
   }
