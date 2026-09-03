@@ -16,6 +16,14 @@ class WorkoutProvider extends ChangeNotifier {
   final DBHelper _dbHelper = DBHelper.instance;
   final RestTimerService _timerService = RestTimerService();
 
+  WorkoutProvider() {
+    _timerService.addListener(_onTimerServiceTick);
+  }
+
+  void _onTimerServiceTick() {
+    notifyListeners();
+  }
+
   // Exercises
   List<Exercise> _exercises = [];
   List<Exercise> get exercises => _exercises;
@@ -40,6 +48,29 @@ class WorkoutProvider extends ChangeNotifier {
   // Previous sets cache: exerciseId -> List<WorkoutSet>
   final Map<String, List<WorkoutSet>> _previousSetsCache = {};
   Map<String, List<WorkoutSet>> get previousSetsCache => _previousSetsCache;
+
+  // Read-only / Locked exercises in active workout
+  final Set<String> _readOnlyExerciseIds = {};
+  Set<String> get readOnlyExerciseIds => _readOnlyExerciseIds;
+  bool isExerciseReadOnly(String exerciseId) => _readOnlyExerciseIds.contains(exerciseId);
+
+  void toggleExerciseReadOnly(String exerciseId) {
+    if (_readOnlyExerciseIds.contains(exerciseId)) {
+      _readOnlyExerciseIds.remove(exerciseId);
+    } else {
+      _readOnlyExerciseIds.add(exerciseId);
+    }
+    notifyListeners();
+  }
+
+  void setExerciseReadOnly(String exerciseId, bool isReadOnly) {
+    if (isReadOnly) {
+      _readOnlyExerciseIds.add(exerciseId);
+    } else {
+      _readOnlyExerciseIds.remove(exerciseId);
+    }
+    notifyListeners();
+  }
 
   // Rest Timer (Delegated to RestTimerService)
   RestTimerService get timerService => _timerService;
@@ -268,6 +299,7 @@ class WorkoutProvider extends ChangeNotifier {
     );
     _activeExercises = [];
     _previousSetsCache.clear();
+    _readOnlyExerciseIds.clear();
     notifyListeners();
   }
 
@@ -328,6 +360,7 @@ class WorkoutProvider extends ChangeNotifier {
     }
 
     _activeExercises = copiedExercises;
+    _readOnlyExerciseIds.clear();
     _activeWorkout = Workout(
       id: newWorkoutId,
       title: title ?? previousWorkout.title ?? 'Workout',
@@ -371,6 +404,7 @@ class WorkoutProvider extends ChangeNotifier {
   void removeExerciseFromActiveWorkout(String exerciseId) {
     if (_activeWorkout == null) return;
     _activeExercises.removeWhere((e) => e.id == exerciseId);
+    _readOnlyExerciseIds.remove(exerciseId);
     final updatedSets = _activeWorkout!.sets.where((s) => s.exerciseId != exerciseId).toList();
     _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
     notifyListeners();
@@ -505,6 +539,7 @@ class WorkoutProvider extends ChangeNotifier {
     _activeWorkout = null;
     _activeExercises = [];
     _previousSetsCache.clear();
+    _readOnlyExerciseIds.clear();
     stopRestTimer();
     notifyListeners();
   }
@@ -513,6 +548,7 @@ class WorkoutProvider extends ChangeNotifier {
     _activeWorkout = null;
     _activeExercises = [];
     _previousSetsCache.clear();
+    _readOnlyExerciseIds.clear();
     stopRestTimer();
     notifyListeners();
   }

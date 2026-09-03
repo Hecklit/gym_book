@@ -5,12 +5,14 @@ class WeightStepperField extends StatefulWidget {
   final double initialWeight;
   final ValueChanged<double> onChanged;
   final double step;
+  final bool enabled;
 
   const WeightStepperField({
     super.key,
     required this.initialWeight,
     required this.onChanged,
     this.step = 2.5,
+    this.enabled = true,
   });
 
   @override
@@ -32,12 +34,13 @@ class _WeightStepperFieldState extends State<WeightStepperField> {
   }
 
   void _onFocusChange() {
-    if (_focusNode.hasFocus) {
+    if (_focusNode.hasFocus && widget.enabled) {
       _selectAll();
     }
   }
 
   void _selectAll() {
+    if (!widget.enabled) return;
     Future.microtask(() {
       if (mounted && _controller.text.isNotEmpty) {
         _controller.selection = TextSelection(
@@ -68,6 +71,7 @@ class _WeightStepperFieldState extends State<WeightStepperField> {
   }
 
   void _adjust(double delta) {
+    if (!widget.enabled) return;
     final cur = double.tryParse(_controller.text) ?? widget.initialWeight;
     final next = (cur + delta).clamp(0.0, 999.0);
     final text = next % 1 == 0 ? next.toInt().toString() : next.toString();
@@ -80,9 +84,11 @@ class _WeightStepperFieldState extends State<WeightStepperField> {
     return Container(
       height: 36,
       decoration: BoxDecoration(
-        color: AppTheme.surfaceBg,
+        color: widget.enabled ? AppTheme.surfaceBg : AppTheme.surfaceBg.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.cardBorder),
+        border: Border.all(
+          color: widget.enabled ? AppTheme.cardBorder : AppTheme.cardBorder.withValues(alpha: 0.4),
+        ),
       ),
       child: Row(
         children: [
@@ -91,11 +97,15 @@ class _WeightStepperFieldState extends State<WeightStepperField> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: const BorderRadius.horizontal(left: Radius.circular(7)),
-              onTap: () => _adjust(-widget.step),
-              child: const SizedBox(
+              onTap: widget.enabled ? () => _adjust(-widget.step) : null,
+              child: SizedBox(
                 width: 18,
                 height: double.infinity,
-                child: Icon(Icons.remove, size: 13, color: AppTheme.accentCyan),
+                child: Icon(
+                  Icons.remove,
+                  size: 13,
+                  color: widget.enabled ? AppTheme.accentCyan : AppTheme.textMuted.withValues(alpha: 0.25),
+                ),
               ),
             ),
           ),
@@ -104,10 +114,15 @@ class _WeightStepperFieldState extends State<WeightStepperField> {
             child: TextField(
               controller: _controller,
               focusNode: _focusNode,
-              onTap: _selectAll,
+              readOnly: !widget.enabled,
+              onTap: widget.enabled ? _selectAll : null,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: widget.enabled ? AppTheme.textPrimary : AppTheme.textSecondary,
+              ),
               decoration: const InputDecoration(
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
@@ -115,10 +130,12 @@ class _WeightStepperFieldState extends State<WeightStepperField> {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
               ),
-              onChanged: (val) {
-                final parsed = double.tryParse(val);
-                if (parsed != null) widget.onChanged(parsed);
-              },
+              onChanged: widget.enabled
+                  ? (val) {
+                      final parsed = double.tryParse(val);
+                      if (parsed != null) widget.onChanged(parsed);
+                    }
+                  : null,
             ),
           ),
           // Increment button (+) on the right
@@ -126,11 +143,15 @@ class _WeightStepperFieldState extends State<WeightStepperField> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
-              onTap: () => _adjust(widget.step),
-              child: const SizedBox(
+              onTap: widget.enabled ? () => _adjust(widget.step) : null,
+              child: SizedBox(
                 width: 18,
                 height: double.infinity,
-                child: Icon(Icons.add, size: 13, color: AppTheme.accentCyan),
+                child: Icon(
+                  Icons.add,
+                  size: 13,
+                  color: widget.enabled ? AppTheme.accentCyan : AppTheme.textMuted.withValues(alpha: 0.25),
+                ),
               ),
             ),
           ),
@@ -144,12 +165,14 @@ class RepsStepperField extends StatefulWidget {
   final int initialReps;
   final ValueChanged<int> onChanged;
   final int step;
+  final bool enabled;
 
   const RepsStepperField({
     super.key,
     required this.initialReps,
     required this.onChanged,
     this.step = 1,
+    this.enabled = true,
   });
 
   @override
@@ -169,12 +192,13 @@ class _RepsStepperFieldState extends State<RepsStepperField> {
   }
 
   void _onFocusChange() {
-    if (_focusNode.hasFocus) {
+    if (_focusNode.hasFocus && widget.enabled) {
       _selectAll();
     }
   }
 
   void _selectAll() {
+    if (!widget.enabled) return;
     Future.microtask(() {
       if (mounted && _controller.text.isNotEmpty) {
         _controller.selection = TextSelection(
@@ -204,6 +228,7 @@ class _RepsStepperFieldState extends State<RepsStepperField> {
   }
 
   void _adjust(int delta) {
+    if (!widget.enabled) return;
     final cur = int.tryParse(_controller.text) ?? widget.initialReps;
     final next = (cur + delta).clamp(0, 999);
     _controller.text = next.toString();
@@ -215,9 +240,11 @@ class _RepsStepperFieldState extends State<RepsStepperField> {
     return Container(
       height: 36,
       decoration: BoxDecoration(
-        color: AppTheme.surfaceBg,
+        color: widget.enabled ? AppTheme.surfaceBg : AppTheme.surfaceBg.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.cardBorder),
+        border: Border.all(
+          color: widget.enabled ? AppTheme.cardBorder : AppTheme.cardBorder.withValues(alpha: 0.4),
+        ),
       ),
       child: Row(
         children: [
@@ -226,11 +253,15 @@ class _RepsStepperFieldState extends State<RepsStepperField> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: const BorderRadius.horizontal(left: Radius.circular(7)),
-              onTap: () => _adjust(-widget.step),
-              child: const SizedBox(
+              onTap: widget.enabled ? () => _adjust(-widget.step) : null,
+              child: SizedBox(
                 width: 18,
                 height: double.infinity,
-                child: Icon(Icons.remove, size: 13, color: AppTheme.accentCyan),
+                child: Icon(
+                  Icons.remove,
+                  size: 13,
+                  color: widget.enabled ? AppTheme.accentCyan : AppTheme.textMuted.withValues(alpha: 0.25),
+                ),
               ),
             ),
           ),
@@ -239,10 +270,15 @@ class _RepsStepperFieldState extends State<RepsStepperField> {
             child: TextField(
               controller: _controller,
               focusNode: _focusNode,
-              onTap: _selectAll,
+              readOnly: !widget.enabled,
+              onTap: widget.enabled ? _selectAll : null,
               keyboardType: TextInputType.number,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: widget.enabled ? AppTheme.textPrimary : AppTheme.textSecondary,
+              ),
               decoration: const InputDecoration(
                 isDense: true,
                 contentPadding: EdgeInsets.zero,
@@ -250,10 +286,12 @@ class _RepsStepperFieldState extends State<RepsStepperField> {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
               ),
-              onChanged: (val) {
-                final parsed = int.tryParse(val);
-                if (parsed != null) widget.onChanged(parsed);
-              },
+              onChanged: widget.enabled
+                  ? (val) {
+                      final parsed = int.tryParse(val);
+                      if (parsed != null) widget.onChanged(parsed);
+                    }
+                  : null,
             ),
           ),
           // Increment button (+) on the right
@@ -261,11 +299,15 @@ class _RepsStepperFieldState extends State<RepsStepperField> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
-              onTap: () => _adjust(widget.step),
-              child: const SizedBox(
+              onTap: widget.enabled ? () => _adjust(widget.step) : null,
+              child: SizedBox(
                 width: 18,
                 height: double.infinity,
-                child: Icon(Icons.add, size: 13, color: AppTheme.accentCyan),
+                child: Icon(
+                  Icons.add,
+                  size: 13,
+                  color: widget.enabled ? AppTheme.accentCyan : AppTheme.textMuted.withValues(alpha: 0.25),
+                ),
               ),
             ),
           ),

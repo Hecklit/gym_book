@@ -24,6 +24,7 @@ class ExerciseCardWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<WorkoutProvider>();
     final unit = provider.weightUnit;
+    final isReadOnly = provider.isExerciseReadOnly(exercise.id);
 
     final currentVolume = sets.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps));
     final previousVolume = previousSets != null && previousSets!.isNotEmpty
@@ -44,13 +45,46 @@ class ExerciseCardWidget extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        exercise.name,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.textPrimary,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              exercise.name,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (isReadOnly) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppTheme.accentOrange.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: AppTheme.accentOrange.withValues(alpha: 0.4), width: 0.8),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.lock, size: 10, color: AppTheme.accentOrange),
+                                  SizedBox(width: 3),
+                                  Text(
+                                    'READ ONLY',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.accentOrange,
+                                      letterSpacing: 0.3,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 2),
                       // Machine Settings Chip
@@ -107,6 +141,16 @@ class ExerciseCardWidget extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Toggle Read-Only (Lock/Unlock) Button
+                IconButton(
+                  icon: Icon(
+                    isReadOnly ? Icons.lock : Icons.lock_open_outlined,
+                    size: 20,
+                    color: isReadOnly ? AppTheme.accentOrange : AppTheme.textMuted,
+                  ),
+                  tooltip: isReadOnly ? 'Unlock exercise (Read-Only)' : 'Lock exercise (Make Read-Only)',
+                  onPressed: () => provider.toggleExerciseReadOnly(exercise.id),
+                ),
                 IconButton(
                   icon: const Icon(Icons.more_vert, size: 20, color: AppTheme.textMuted),
                   onPressed: () {
@@ -116,6 +160,17 @@ class ExerciseCardWidget extends StatelessWidget {
                       builder: (ctx) => SafeArea(
                         child: Wrap(
                           children: [
+                            ListTile(
+                              leading: Icon(
+                                isReadOnly ? Icons.lock_open : Icons.lock,
+                                color: isReadOnly ? AppTheme.accentCyan : AppTheme.accentOrange,
+                              ),
+                              title: Text(isReadOnly ? 'Unlock Exercise (Enable editing)' : 'Lock Exercise (Read-only)'),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                provider.toggleExerciseReadOnly(exercise.id);
+                              },
+                            ),
                             ListTile(
                               leading: const Icon(Icons.tune, color: AppTheme.accentCyan),
                               title: const Text('Edit Machine Settings'),
@@ -202,6 +257,7 @@ class ExerciseCardWidget extends StatelessWidget {
               buildDefaultDragHandles: false,
               itemCount: sets.length,
               onReorder: (oldIndex, newIndex) {
+                if (isReadOnly) return;
                 provider.reorderActiveWorkoutSets(exercise.id, oldIndex, newIndex);
               },
               itemBuilder: (context, index) {
@@ -214,6 +270,7 @@ class ExerciseCardWidget extends StatelessWidget {
                   set: set,
                   prevSet: prevSet,
                   unit: unit,
+                  isReadOnly: isReadOnly,
                   onNoteTap: () => SetNoteDialog.show(
                     context,
                     setOrder: set.setOrder,
@@ -232,12 +289,18 @@ class ExerciseCardWidget extends StatelessWidget {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: () => provider.addSetToActiveWorkout(exercise.id),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add Set', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    onPressed: isReadOnly ? null : () => provider.addSetToActiveWorkout(exercise.id),
+                    icon: Icon(isReadOnly ? Icons.lock_outline : Icons.add, size: 16),
+                    label: Text(
+                      isReadOnly ? 'Exercise Locked (Read-Only)' : 'Add Set',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                    ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      side: const BorderSide(color: AppTheme.cardBorder),
+                      side: BorderSide(
+                        color: isReadOnly ? AppTheme.cardBorder.withValues(alpha: 0.3) : AppTheme.cardBorder,
+                      ),
+                      foregroundColor: isReadOnly ? AppTheme.textMuted : null,
                     ),
                   ),
                 ),
@@ -357,6 +420,7 @@ class _SetRow extends StatelessWidget {
   final WorkoutSet set;
   final WorkoutSet? prevSet;
   final String unit;
+  final bool isReadOnly;
   final VoidCallback onNoteTap;
   final VoidCallback onDelete;
 
@@ -366,6 +430,7 @@ class _SetRow extends StatelessWidget {
     required this.set,
     this.prevSet,
     required this.unit,
+    this.isReadOnly = false,
     required this.onNoteTap,
     required this.onDelete,
   });
@@ -377,8 +442,8 @@ class _SetRow extends StatelessWidget {
 
     return Dismissible(
       key: Key(set.id),
-      direction: DismissDirection.endToStart,
-      onDismissed: (_) => onDelete(),
+      direction: isReadOnly ? DismissDirection.none : DismissDirection.endToStart,
+      onDismissed: isReadOnly ? null : (_) => onDelete(),
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 16),
@@ -397,20 +462,29 @@ class _SetRow extends StatelessWidget {
             Row(
               children: [
                 // Drag Handle
-                ReorderableDragStartListener(
-                  index: setIndex,
-                  child: const SizedBox(
+                if (isReadOnly)
+                  const SizedBox(
                     width: 16,
                     height: 36,
-                    child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 14),
+                    child: Icon(Icons.drag_indicator, color: AppTheme.textMuted, size: 14),
+                  )
+                else
+                  ReorderableDragStartListener(
+                    index: setIndex,
+                    child: const SizedBox(
+                      width: 16,
+                      height: 36,
+                      child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 14),
+                    ),
                   ),
-                ),
                 const SizedBox(width: 2),
                 // Set Number
                 GestureDetector(
-                  onTap: () {
-                    provider.updateSet(set.id, isWarmup: !set.isWarmup);
-                  },
+                  onTap: isReadOnly
+                      ? null
+                      : () {
+                          provider.updateSet(set.id, isWarmup: !set.isWarmup);
+                        },
                   child: SizedBox(
                     width: 24,
                     child: Container(
@@ -456,6 +530,7 @@ class _SetRow extends StatelessWidget {
                   flex: 11,
                   child: WeightStepperField(
                     initialWeight: set.weight,
+                    enabled: !isReadOnly,
                     onChanged: (w) => provider.updateSet(set.id, weight: w),
                   ),
                 ),
@@ -467,6 +542,7 @@ class _SetRow extends StatelessWidget {
                   flex: 9,
                   child: RepsStepperField(
                     initialReps: set.reps,
+                    enabled: !isReadOnly,
                     onChanged: (r) => provider.updateSet(set.id, reps: r),
                   ),
                 ),
@@ -478,11 +554,15 @@ class _SetRow extends StatelessWidget {
                   width: 30,
                   height: 30,
                   child: IconButton.filled(
-                    onPressed: () {
-                      provider.updateSet(set.id, isCompleted: !set.isCompleted);
-                    },
+                    onPressed: isReadOnly
+                        ? null
+                        : () {
+                            provider.updateSet(set.id, isCompleted: !set.isCompleted);
+                          },
                     style: IconButton.styleFrom(
-                      backgroundColor: isCompleted ? AppTheme.accentGreen : AppTheme.cardBg,
+                      backgroundColor: isCompleted
+                          ? (isReadOnly ? AppTheme.accentGreen.withValues(alpha: 0.6) : AppTheme.accentGreen)
+                          : (isReadOnly ? AppTheme.cardBg.withValues(alpha: 0.4) : AppTheme.cardBg),
                       foregroundColor: isCompleted ? Colors.black : AppTheme.textMuted,
                       padding: EdgeInsets.zero,
                     ),
@@ -497,7 +577,7 @@ class _SetRow extends StatelessWidget {
               children: [
                 const SizedBox(width: 36),
                 InkWell(
-                  onTap: onNoteTap,
+                  onTap: isReadOnly ? null : onNoteTap,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
                     child: Row(
@@ -510,7 +590,7 @@ class _SetRow extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          set.note ?? 'add note',
+                          set.note ?? (isReadOnly ? '' : 'add note'),
                           style: TextStyle(
                             fontSize: 10,
                             color: set.note != null ? AppTheme.accentOrange : AppTheme.textMuted,

@@ -9,10 +9,12 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 ### ⏱️ Live Workout Tracking & Floating Dock
 - **Minimalist & Fast**: Minimal taps required during training with clear visual hierarchy.
 - **Persistent Floating Dock**: Freely browse exercises, analytics, and workout history while a session is active; tap the floating dock at any time to return to the active workout without losing progress.
-- **Micro-Steppers**: Instant increment/decrement stepper buttons (`+2.5` / `-2.5` kg, `+1` / `-1` rep) for rapid weight adjustments.
+- **🔒 Read-Only / Lock Mode**: Lock individual exercise cards with a single tap during active workouts to prevent accidental edits to weights, reps, checkmarks, notes, sets, or reordering.
+- **Micro-Steppers**: Instant increment/decrement stepper buttons (`+2.5` / `-2.5` kg, `+1` / `-1` rep) with integrated manual typing.
 - **Warmup & Rich Notes**: Toggle warmup sets (`W`) and tag sets with quick notes via the note dialog (`"Drop set"`, `"To failure"`, `"PR!"`, `"Warmup"`, `"Slow tempo"`, `"Assisted"`, or custom text).
-- **Auto Rest Timer**: Configurable countdown timer with sound alerts, vibration toggle, and flexible presets (15s, 30s, 45s, 60s, 90s, 2m, 3m, 5m).
+- **Auto Rest Timer & Beep Alert**: Configurable countdown timer with synthesized 3-pulse audio alert tone (1000Hz / 1400Hz PCM WAV), vibration toggle, quick add buttons (`+15s`, `+30s`), and presets (15s, 30s, 45s, 60s, 90s, 2m, 3m, 5m).
 - **Drag-and-Drop Set Reordering**: Reorder sets within an exercise on the fly using intuitive drag handles (`⠿`).
+- **Live Volume Progression Footer**: Structured 2-line volume footer on each exercise card comparing live expected volume against previous performance with color-coded percentage badges (`+X (+Y%)`).
 
 ### 🔁 Progressive Overload (Repeat Past Workouts)
 - **1-Tap Repeat**: Start new workout sessions directly from past workouts on the Home feed, History screen, or Workout Detail readout.
@@ -23,13 +25,14 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **Visual Progression Charts**: Interactive graphs powered by `fl_chart` illustrating strength progress over time.
 - **Multi-Metric Tracking**: Filter by exercise and category to visualize:
   - **Max Weight** per session
-  - **Estimated 1RM** (Brzycki formula)
+  - **Estimated 1RM** (Brzycki formula via decoupled `ProgressionCalculator`)
   - **Total Volume** per workout
 - **Progressive Overload Comparison**: Detailed session log cards comparing each performance against the previous session with color-coded deltas (e.g., `+2.5 kg (+3.2%)`, `+2 reps`, 1RM delta).
+- **Workout Focus Classification**: Categorize sessions by **Full Body**, **Upper Body**, **Leg day**, or **Skill** with color-coded badges and GitHub-style calendar heatmaps.
 
 ### ✏️ Past Workout Editing & Duration Adjustment
-- **Comprehensive Editor**: Edit past workout sessions at any time.
-- **Full Control**: Adjust workout title, date, start time, and **workout duration** (interactive hours and minutes picker).
+- **Comprehensive Editor**: Edit past workout sessions at any time with modular `WorkoutSetEditor`.
+- **Full Control**: Adjust workout title, date, start time, and **workout duration** (interactive hours and minutes picker via `WorkoutDurationDialog`).
 - **Set & Exercise Management**: Add missed sets, delete erroneous sets, adjust weights/reps, reorder sets via drag-and-drop, or add/remove exercises.
 
 ### ⚙️ Machine Settings & Exercise Library
@@ -39,10 +42,10 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 
 ### ☁️ Backup, Sync, Privacy & Versioning
 - **100% Offline-First**: All data is stored locally on the device in SQLite. No account registration or external server dependencies.
-- **Google Drive Sync & JSON Export**: One-tap backup and restore directly via native share sheet or file picker (`YYYY-MM-DD_HH-mm-ss_gym_book_backup.json`).
+- **Google Drive Sync & JSON Export**: One-tap backup and restore directly via native share sheet or file picker (`YYYY-MM-DD_HH-mm-ss_gym_book_backup.json`), serialized and validated by `BackupSerializer`.
 - **Data Integrity Validation**: Rigorous schema validation protects against corrupted or incompatible backup files before restoring.
 - **5-Day Backup Reminder**: Automated reminder system alerting the user when $\ge 5$ days have passed since the last backup (or if workouts exist with no backups), featuring a dismissible Home banner with 24-hour snooze and a navigation bar indicator badge.
-- **Semantic Versioning Display**: App version is prominently displayed in the Cloud & Sync AppBar header badge and footer (`v1.0.1`), synchronized with `pubspec.yaml`.
+- **Semantic Versioning Display**: App version is prominently displayed in the Cloud & Sync AppBar header badge and footer, synchronized with `pubspec.yaml`.
 
 ### 📝 Markdown Note Export
 - **Clipboard Export**: Copy any completed workout session formatted in clean GitHub Markdown with 1 tap, ready to paste into Obsidian, Notion, Bear, Apple Notes, or text files.
@@ -57,7 +60,8 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **State Management**: [Provider](https://pub.dev/packages/provider)
 - **Data Visualization**: [fl_chart](https://pub.dev/packages/fl_chart)
 - **File Sharing & Cloud Sync**: `share_plus` and `file_picker`
-- **Sensory Feedback**: `audioplayers` for timer alerts and system haptics
+- **Sensory Feedback**: `audioplayers` for synthesized audio alerts and native system haptics
+- **Testing**: Comprehensive Unit, Widget (`test/widget_test.dart`), and on-device Integration Tests (`integration_test/app_test.dart`)
 
 ---
 
@@ -69,73 +73,41 @@ lib/
 │   └── app_version.dart           # Centralized Semantic Versioning (Major.Minor.Patch)
 ├── database/
 │   └── db_helper.dart             # SQLite schema, migrations, CRUD, and transactions
+├── domain/
+│   └── progression_calculator.dart# Pure math calculations for 1RM and session progression
 ├── models/
 │   ├── exercise.dart              # Exercise data model with category & machine settings
 │   ├── exercise_progress.dart     # Domain progress analytics, 1RM, volume & deltas
-│   ├── workout.dart               # Workout session model with volume & duration metrics
+│   ├── workout.dart               # Workout session model with volume, duration & focus
 │   └── workout_set.dart           # Set model (weight, reps, order, warmup, note, status)
 ├── screens/
-│   ├── active_workout_screen.dart # Live workout tracking and rest timer
-│   ├── analytics_screen.dart      # Progression graphs & comparative session history
-│   ├── exercises_screen.dart      # Filterable exercise library & machine settings
+│   ├── active_workout_screen.dart # Live workout tracking and floating dock
+│   ├── exercise_list_screen.dart  # Filterable exercise library & machine settings
 │   ├── home_screen.dart           # Dashboard with backup banner & recent workouts
-│   ├── sync_backup_screen.dart    # Cloud sync, timer settings, reset & version display
+│   ├── sync_backup_screen.dart    # Cloud sync, timer sound toggle, reset & version display
 │   ├── workout_detail_screen.dart # Readout of completed workout with Markdown copy
 │   ├── workout_edit_screen.dart   # Past workout editor with duration picker
-│   └── workout_history_screen.dart# Chronological workout search and history
+│   └── workout_history_screen.dart# Chronological workout history and progression tabs
 ├── services/
+│   ├── backup_serializer.dart     # Pure serialization & validation for backups
 │   ├── drive_sync_service.dart    # JSON database export/import via Share Sheet
+│   ├── rest_timer_service.dart    # Decoupled countdown timer state machine
+│   ├── sound_service.dart         # Synthesized PCM audio tone generator
 │   └── workout_provider.dart      # Global reactive state provider
 ├── theme/
-│   └── app_theme.dart             # Dark AMOLED color palette & typography
+│   └── app_theme.dart             # Dark AMOLED color palette, focus colors & typography
 ├── utils/
 │   └── workout_navigation_helper.dart # Safe repeat workout navigation guard
 └── widgets/
-    ├── active_workout_timer_text.dart # Decoupled ticking timer widget
-    ├── create_exercise_dialog.dart    # Modal for creating new exercises
-    ├── numeric_stepper_field.dart     # Weight & Reps stepper controls
-    └── set_note_dialog.dart           # Set notes dialog with quick chips
+    ├── active_workout_dock.dart       # Persistent floating dock during active sessions
+    ├── exercise_card_widget.dart      # Live workout exercise card with Read-Only lock mode
+    ├── exercise_progress_tab.dart     # Modular progression graphs and session history
+    ├── numeric_stepper_field.dart     # Weight & Reps stepper controls with enabled flag
+    ├── rest_timer_widget.dart         # Live rest timer countdown banner with quick adds
+    ├── set_note_dialog.dart           # Set notes dialog with quick chips
+    ├── workout_calendar_widget.dart   # Minimalist calendar grid with workout focus colors
+    ├── workout_duration_dialog.dart   # Dedicated hour/minute duration editor
+    ├── workout_focus_selector.dart    # Focus category selector (Legs, Upper, Full, Skill)
+    ├── workout_history_card.dart      # Modular past workout display card
+    └── workout_set_editor.dart        # Reorderable set editor for past workouts
 ```
-
----
-
-## 🧪 Testing & Quality Assurance
-
-The codebase is backed by a comprehensive automated test suite in `test/`:
-- **Unit & Widget Tests** (`test/widget_test.dart`): Covers database operations, serialization, stepper fields, note modals, progression calculations, backup reminders, and app versioning.
-- **E2E Core User Path Suite** (`test/e2e_core_user_paths_test.dart`): Validates 6 critical user flows end-to-end:
-  1. *Complete Workout Session Lifecycle*
-  2. *Repeat Workout for Progressive Overload*
-  3. *Edit Past Workout & Persist Changes (including Duration)*
-  4. *Exercise Management & Machine Settings*
-  5. *Exercise Progression & Analytics Tab Navigation*
-  6. *Backup & Offline Data Integrity*
-
-### Run Analysis & Tests
-```bash
-# Run full test suite (27 tests)
-flutter test
-
-# Run static analysis (0 issues)
-flutter analyze
-```
-
----
-
-## 🛠️ Building & Installation
-
-### Build Production Release APK
-```bash
-flutter build apk --release
-```
-Output: `build/app/outputs/flutter-apk/app-release.apk`
-
-### Install on Device via ADB
-```bash
-adb install -r build/app/outputs/flutter-apk/app-release.apk
-```
-
----
-
-## 📄 License
-This project is for personal use and licensed under the MIT License.

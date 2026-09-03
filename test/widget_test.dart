@@ -10,6 +10,7 @@ import 'package:gym_book/constants/app_version.dart';
 import 'package:gym_book/screens/home_screen.dart';
 import 'package:gym_book/screens/sync_backup_screen.dart';
 import 'package:gym_book/services/workout_provider.dart';
+import 'package:gym_book/widgets/exercise_card_widget.dart';
 import 'package:gym_book/widgets/numeric_stepper_field.dart';
 import 'package:gym_book/widgets/set_note_dialog.dart';
 import 'package:gym_book/widgets/workout_calendar_widget.dart';
@@ -165,14 +166,15 @@ void main() {
     final initialCount = provider.exercises.length;
 
     // Create a new custom exercise
+    final uniqueName = 'Unique Cable Flyes ${DateTime.now().microsecondsSinceEpoch}';
     final created = await provider.addExercise(
-      'Incline Dumbbell Press',
+      uniqueName,
       category: 'Chest',
       machineSettings: 'Bench 30 deg',
       notes: 'Controlled eccentric',
     );
 
-    expect(created.name, 'Incline Dumbbell Press');
+    expect(created.name, uniqueName);
     expect(created.category, 'Chest');
     expect(created.machineSettings, 'Bench 30 deg');
     expect(provider.exercises.any((e) => e.id == created.id), true);
@@ -872,5 +874,105 @@ void main() {
       expect(provider.activeWorkout!.workoutFocus, WorkoutFocus.legDay);
     });
   });
+
+  group('Read-Only Exercise Mode Tests', () {
+    testWidgets('WorkoutProvider manages read-only exercise state correctly', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      await provider.startWorkout(title: 'Lock Test');
+      final ex1 = await provider.addExercise('Squat');
+      final ex2 = await provider.addExercise('Bench');
+      await provider.addExerciseToActiveWorkout(ex1);
+      await provider.addExerciseToActiveWorkout(ex2);
+
+      expect(provider.isExerciseReadOnly(ex1.id), false);
+      expect(provider.isExerciseReadOnly(ex2.id), false);
+
+      // Toggle lock on ex1
+      provider.toggleExerciseReadOnly(ex1.id);
+      expect(provider.isExerciseReadOnly(ex1.id), true);
+      expect(provider.isExerciseReadOnly(ex2.id), false);
+
+      // Explicit set
+      provider.setExerciseReadOnly(ex2.id, true);
+      expect(provider.isExerciseReadOnly(ex2.id), true);
+
+      // Toggle off
+      provider.toggleExerciseReadOnly(ex1.id);
+      expect(provider.isExerciseReadOnly(ex1.id), false);
+
+      // Reset when finishing workout
+      provider.setExerciseReadOnly(ex1.id, true);
+      await provider.finishWorkout();
+      expect(provider.readOnlyExerciseIds.isEmpty, true);
+    });
+
+    testWidgets('ExerciseCardWidget reflects read-only toggle and protects fields against modification', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      await provider.startWorkout(title: 'Live Lock Test');
+      final ex = await provider.addExercise('Live Lock Exercise ${DateTime.now().microsecondsSinceEpoch}');
+      await provider.addExerciseToActiveWorkout(ex);
+
+      final sets = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: Scaffold(
+            body: ChangeNotifierProvider.value(
+              value: provider,
+              child: ExerciseCardWidget(
+                exercise: ex,
+                sets: sets,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Initially editable
+      expect(find.text(ex.name), findsOneWidget);
+      expect(find.text('READ ONLY'), findsNothing);
+      expect(find.text('Add Set'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_open_outlined), findsOneWidget);
+
+      // Tap lock button in header
+      await tester.tap(find.byIcon(Icons.lock_open_outlined));
+      await tester.pumpAndSettle();
+
+      // Should now be locked
+      expect(provider.isExerciseReadOnly(ex.id), true);
+      expect(find.text('READ ONLY'), findsOneWidget);
+      expect(find.byIcon(Icons.lock), findsWidgets);
+      expect(find.text('Exercise Locked (Read-Only)'), findsOneWidget);
+
+      // Verify Steppers are disabled
+      final weightStepperFinder = find.byType(WeightStepperField);
+      expect(weightStepperFinder, findsOneWidget);
+      final WeightStepperField weightStepper = tester.widget(weightStepperFinder);
+      expect(weightStepper.enabled, false);
+
+      final repsStepperFinder = find.byType(RepsStepperField);
+      expect(repsStepperFinder, findsOneWidget);
+      final RepsStepperField repsStepper = tester.widget(repsStepperFinder);
+      expect(repsStepper.enabled, false);
+
+      // Tap unlock button via tooltip
+      await tester.tap(find.byTooltip('Unlock exercise (Read-Only)'));
+      await tester.pumpAndSettle();
+
+      // Should now be unlocked
+      expect(provider.isExerciseReadOnly(ex.id), false);
+      expect(find.text('READ ONLY'), findsNothing);
+      expect(find.text('Add Set'), findsOneWidget);
+    });
+  });
 }
+
 

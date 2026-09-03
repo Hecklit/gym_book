@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.13] - 2026-09-03
+### Added
+- **Toggleable Read-Only Mode for Exercises**: Added lock/unlock toggle to exercise cards during active workouts to prevent accidental modification of completed sets, weights, reps, notes, checkmarks, drag handles, or set deletion.
+- **On-Device Integration Test**: Reinstated full `integration_test` suite (`integration_test/app_test.dart`) covering main navigation tabs, launch health, and UI assertions on physical devices.
+### Fixed
+- **Layout Overflow**: Resolved RenderFlex text overflow in `_StatCard` on the Home screen dashboard.
+
+---
+
+## [1.0.12] - 2026-09-03
+### Fixed
+- **Rest Timer Live Countdown**: Fixed timer synchronization between `RestTimerService` and `WorkoutProvider` so countdown ticks seamlessly update `RestTimerBanner` every second on screen.
+### Added
+- **Timer Countdown Tests**: Added unit and widget tests verifying timer decrementing, text formatting (`00:30` -> `00:29` -> `00:27`), quick additions (+15s), and auto-completion.
+
+---
+
 ## [1.0.11] - 2026-09-03
 ### Changed
 - **Architectural Cleanup & Modularization**:
