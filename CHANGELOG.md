@@ -1,0 +1,73 @@
+# Changelog
+
+All notable changes to GymBook will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.0.10] - 2026-09-03
+### Added
+- **Rest Timer Beep Tone**: Implemented synthesized 3-pulse audio alert tone (1000Hz, 1000Hz, 1400Hz in 44.1kHz 16-bit PCM WAV) via `SoundService` whenever the rest timer finishes.
+- **Timer Sound Setting**: Added toggle in Google Drive & Settings tab ("Play beep sound when rest timer finishes") with SharedPreferences persistence.
+
+---
+
+## [1.0.9] - 2026-09-03
+### Added
+- **Exercise Volume Comparison Footer**: Displays real-time total expected volume (`sum(weight * reps)`) for each exercise card during active workout sessions.
+- **Previous Volume & Progression**: Compares planned/performed volume against the previous session with a colored progression delta badge (`+X (+Y%)`).
+### Changed
+- **Fixed 2-Line Layout**: Locked volume summary footer to a structured 2-line layout to prevent height jumps regardless of digit counts.
+
+---
+
+## [1.0.8] - 2026-09-03
+### Added
+- **Workout Focus Classification**: Added focus categorization with 4 distinct options:
+  - **Full Body** (Default, Emerald Green)
+  - **Upper Body** (Cyan)
+  - **Leg day** (Orange)
+  - **Skill** (Purple)
+- **Workout Focus Selector**: Integrated chip selector in active workout top bar, finish workout dialog, past workout editor, and history cards.
+- **Database Schema Migration**: Added `focus TEXT DEFAULT 'full_body'` to SQLite `workouts` table with auto-migration on launch.
+### Fixed
+- **Calendar Grid Alignment**: Fixed vertical alignment and square spacing in the 4-month minimal calendar grid so all 18 columns align seamlessly at the top and squares are color-coded by workout focus.
+
+---
+
+## [1.0.7] - 2026-08-28
+### Added
+- **Minimalist 4-Month Calendar Grid**: Added a GitHub-style activity contribution calendar in the Workout History tab showing the last 4 months of workouts (1 square per day, 18 weekly columns).
+### Removed
+- Removed "Repeat Last Workout" button from the main home screen for a cleaner layout.
+
+---
+
+## [1.0.5] - 2026-08-28
+### Added
+- **Auto Select-All on Number Field Focus**: Clicking into weight or reps input fields now highlights the entire number for instant keyboard replacement.
+### Changed
+- **Numeric Stepper Field Redesign**: Separated decrement `[-]` and increment `[+]` buttons to opposite sides of the number input.
+- **Expanded Input Field Widths**: Reduced padding and margins to maximize visibility of large numbers on mobile displays.
+
+---
+
+## [1.0.1] - 2026-08-28
+### Documentation
+- Updated README and developer guides with complete architecture documentation and feature overview.
+
+---
+
+## [1.0.0] - 2026-08-28
+### Added
+- **Backup Reminder**: Added a 5-day overdue backup banner alert on the home screen with a 24-hour dismiss action.
+- **App Version Display**: Displayed active Semantic Versioning badge (`v1.0.0`) in the Cloud & Sync tab header and footer.
+- **E2E Test Suite**: Comprehensive integration test suite covering 6 end-to-end user workflows (workout lifecycle, progression, machine settings, backup & restore).
+- **Core Architecture**:
+  - Offline-first SQLite database with auto-migration.
+  - Active workout logging with rest timer and vibration feedback.
+  - Exercise management with custom seat/pin/machine settings and exercise notes.
+  - Exercise progression tracking with 1RM estimation (Epley formula) and volume charts.
+  - Google Drive JSON export and restore with chronological file naming.

@@ -311,6 +311,15 @@ class _SyncBackupScreenState extends State<SyncBackupScreen> {
                     onChanged: (val) => provider.updateSettings(autoStartRestTimer: val),
                   ),
 
+                  // Sound on finish
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Play beep sound when rest timer finishes', style: TextStyle(fontSize: 14)),
+                    value: provider.soundOnTimerEnd,
+                    activeTrackColor: AppTheme.accentGreen,
+                    onChanged: (val) => provider.updateSettings(soundOnTimerEnd: val),
+                  ),
+
                   // Vibration on finish
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

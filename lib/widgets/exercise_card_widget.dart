@@ -246,36 +246,22 @@ class ExerciseCardWidget extends StatelessWidget {
 
             const SizedBox(height: 8),
 
-            // Exercise Volume Footer (Expected / Current vs Previous)
             // Exercise Volume Footer (Always 2 Lines)
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceBg,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: AppTheme.cardBorder.withValues(alpha: 0.6)),
               ),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Expected / Current Volume
                   // Line 1: Current / Expected Volume
                   Row(
-                    mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Icon(Icons.fitness_center, size: 13, color: AppTheme.textMuted),
-                      const SizedBox(width: 4),
-                      const Text(
-                        'Volume: ',
-                        style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
                       const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -291,7 +277,6 @@ class ExerciseCardWidget extends StatelessWidget {
                         '${_formatVolume(currentVolume)} $unit',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
                       ),
-                      const SizedBox(width: 3),
                     ],
                   ),
                   const SizedBox(height: 5),
@@ -300,8 +285,6 @@ class ExerciseCardWidget extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        '(expected)',
-                        style: TextStyle(fontSize: 10, color: AppTheme.textMuted, fontStyle: FontStyle.italic),
                         'Previous Volume',
                         style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
                       ),
@@ -324,25 +307,6 @@ class ExerciseCardWidget extends StatelessWidget {
                         ),
                     ],
                   ),
-                  // Previous Volume & Delta
-                  if (previousVolume != null && previousVolume > 0) ...[
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Prev: ${_formatVolume(previousVolume)} $unit',
-                          style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
-                        ),
-                        const SizedBox(width: 6),
-                        _buildVolumeDeltaBadge(currentVolume, previousVolume),
-                      ],
-                    ),
-                  ] else ...[
-                    const Text(
-                      'Prev: —',
-                      style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
-                    ),
-                  ],
                 ],
               ),
             ),

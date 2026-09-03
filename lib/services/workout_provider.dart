@@ -8,6 +8,7 @@ import '../models/exercise_progress.dart';
 import '../models/workout.dart';
 import '../models/workout_set.dart';
 import '../database/db_helper.dart';
+import 'sound_service.dart';
 
 class WorkoutProvider extends ChangeNotifier {
   static const _uuid = Uuid();
@@ -53,11 +54,13 @@ class WorkoutProvider extends ChangeNotifier {
   int _defaultRestDuration = 90;
   bool _autoStartRestTimer = true;
   bool _vibrateOnTimerEnd = true;
+  bool _soundOnTimerEnd = true;
 
   String get weightUnit => _weightUnit;
   int get defaultRestDuration => _defaultRestDuration;
   bool get autoStartRestTimer => _autoStartRestTimer;
   bool get vibrateOnTimerEnd => _vibrateOnTimerEnd;
+  bool get soundOnTimerEnd => _soundOnTimerEnd;
 
   // Backup Reminder State
   DateTime? _lastBackupTime;
@@ -96,6 +99,7 @@ class WorkoutProvider extends ChangeNotifier {
     _defaultRestDuration = prefs.getInt('default_rest_duration') ?? 90;
     _autoStartRestTimer = prefs.getBool('auto_start_rest_timer') ?? true;
     _vibrateOnTimerEnd = prefs.getBool('vibrate_on_timer_end') ?? true;
+    _soundOnTimerEnd = prefs.getBool('sound_on_timer_end') ?? true;
     notifyListeners();
   }
 
@@ -134,6 +138,7 @@ class WorkoutProvider extends ChangeNotifier {
     int? defaultRestDuration,
     bool? autoStartRestTimer,
     bool? vibrateOnTimerEnd,
+    bool? soundOnTimerEnd,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (weightUnit != null) {
@@ -151,6 +156,10 @@ class WorkoutProvider extends ChangeNotifier {
     if (vibrateOnTimerEnd != null) {
       _vibrateOnTimerEnd = vibrateOnTimerEnd;
       await prefs.setBool('vibrate_on_timer_end', vibrateOnTimerEnd);
+    }
+    if (soundOnTimerEnd != null) {
+      _soundOnTimerEnd = soundOnTimerEnd;
+      await prefs.setBool('sound_on_timer_end', soundOnTimerEnd);
     }
     notifyListeners();
   }
@@ -543,6 +552,9 @@ class WorkoutProvider extends ChangeNotifier {
   }
 
   void _onTimerFinished() {
+    if (_soundOnTimerEnd) {
+      SoundService().playTimerEndBeep();
+    }
     if (_vibrateOnTimerEnd) {
       HapticFeedback.heavyImpact();
     }

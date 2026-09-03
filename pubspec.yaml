@@ -2,9 +2,7 @@ name: gym_book
 description: "Minimalist Offline Gym Logger with Google Drive Sync"
 publish_to: 'none'
 
-version: 1.0.7+8
-version: 1.0.8+9
-version: 1.0.9+10
+version: 1.0.10+11
 
 environment:
   sdk: ^3.5.0
@@ -24,6 +22,7 @@ dependencies:
   shared_preferences: ^2.3.5
   fl_chart: ^0.70.2
   flutter_animate: ^4.5.2
+  audioplayers: ^6.7.1
 
 dev_dependencies:
   flutter_test:
