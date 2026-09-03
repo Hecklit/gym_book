@@ -1,10 +1,12 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
+import '../domain/progression_calculator.dart';
 import '../models/exercise.dart';
 import '../models/exercise_progress.dart';
 import '../models/workout.dart';
 import '../models/workout_set.dart';
+import '../services/backup_serializer.dart';
 
 class DBHelper {
   static final DBHelper instance = DBHelper._init();
@@ -423,81 +425,7 @@ class DBHelper {
       ORDER BY ws.exercise_id, w.start_time ASC, ws.weight DESC, ws.reps DESC
     ''');
 
-    if (rows.isEmpty) return [];
-
-    final Map<String, List<Map<String, dynamic>>> byExercise = {};
-    for (final r in rows) {
-      final exId = r['exercise_id'] as String;
-      byExercise.putIfAbsent(exId, () => []).add(r);
-    }
-
-    final exercisesMap = {for (var e in exercises) e.id: e};
-    final List<ExerciseProgress> result = [];
-
-    for (final entry in byExercise.entries) {
-      final ex = exercisesMap[entry.key];
-      if (ex == null) continue;
-
-      final setRows = entry.value;
-
-      // Group into workout sessions
-      final Map<String, List<Map<String, dynamic>>> byWorkout = {};
-      for (final r in setRows) {
-        final wId = r['workout_id'] as String;
-        byWorkout.putIfAbsent(wId, () => []).add(r);
-      }
-
-      final List<SessionBest> sessionBests = [];
-      double allTimeMaxWeight = 0;
-      double allTimeMax1RM = 0;
-
-      for (final wSets in byWorkout.values) {
-        wSets.sort((a, b) {
-          final wComp = (b['weight'] as num).compareTo(a['weight'] as num);
-          if (wComp != 0) return wComp;
-          return (b['reps'] as num).compareTo(a['reps'] as num);
-        });
-
-        final best = wSets.first;
-        final date = DateTime.fromMillisecondsSinceEpoch(best['start_time'] as int);
-        final weight = (best['weight'] as num).toDouble();
-        final reps = best['reps'] as int;
-        final e1rm = (best['estimated_1rm'] as num).toDouble();
-
-        if (weight > allTimeMaxWeight) allTimeMaxWeight = weight;
-        if (e1rm > allTimeMax1RM) allTimeMax1RM = e1rm;
-
-        sessionBests.add(SessionBest(
-          date: date,
-          weight: weight,
-          reps: reps,
-          estimated1RM: e1rm,
-        ));
-      }
-
-      if (sessionBests.isEmpty) continue;
-
-      // Sort chronologically
-      sessionBests.sort((a, b) => a.date.compareTo(b.date));
-
-      final firstSession = sessionBests.first;
-      final latestSession = sessionBests.last;
-      final previousSession = sessionBests.length >= 2 ? sessionBests[sessionBests.length - 2] : null;
-
-      result.add(ExerciseProgress(
-        exercise: ex,
-        totalSessions: sessionBests.length,
-        allTimeMaxWeight: allTimeMaxWeight,
-        allTimeMax1RM: allTimeMax1RM,
-        firstSession: firstSession,
-        latestSession: latestSession,
-        previousSession: previousSession,
-      ));
-    }
-
-    // Sort by most recently trained
-    result.sort((a, b) => b.latestSession.date.compareTo(a.latestSession.date));
-    return result;
+    return ProgressionCalculator.computeProgression(exercises: exercises, rawSets: rows);
   }
 
   // ================= IMPORT / EXPORT / BACKUP =================
@@ -508,60 +436,20 @@ class DBHelper {
     final workouts = await db.query('workouts');
     final sets = await db.query('workout_sets');
 
-    return {
-      'version': 1,
-      'app': 'GymBook',
-      'exported_at': DateTime.now().toIso8601String(),
-      'exercises': exercises,
-      'workouts': workouts,
-      'workout_sets': sets,
-    };
+    return BackupSerializer.serialize(
+      exercises: exercises,
+      workouts: workouts,
+      sets: sets,
+    );
   }
 
   /// Validates that a backup map has valid GymBook structure before modifying the database
   static void validateBackupData(Map<String, dynamic> data) {
-    if (data.isEmpty) {
-      throw const FormatException('Backup file is empty.');
-    }
-
-    final hasExercises = data.containsKey('exercises') && data['exercises'] is List;
-    final hasWorkouts = data.containsKey('workouts') && data['workouts'] is List;
-    final hasSets = (data.containsKey('workout_sets') && data['workout_sets'] is List) ||
-        (data.containsKey('sets') && data['sets'] is List);
-
-    if (!hasExercises && !hasWorkouts && !hasSets) {
-      throw const FormatException('Invalid GymBook backup format: Missing required data tables.');
-    }
-
-    if (hasExercises) {
-      for (final item in (data['exercises'] as List)) {
-        if (item is! Map || item['id'] == null || item['name'] == null) {
-          throw const FormatException('Invalid exercise record found in backup.');
-        }
-      }
-    }
-
-    if (hasWorkouts) {
-      for (final item in (data['workouts'] as List)) {
-        if (item is! Map || item['id'] == null || item['start_time'] == null) {
-          throw const FormatException('Invalid workout record found in backup.');
-        }
-      }
-    }
-
-    final setsList = (data['workout_sets'] ?? data['sets']) as List?;
-    if (setsList != null) {
-      for (final item in setsList) {
-        if (item is! Map || item['id'] == null || item['workout_id'] == null || item['exercise_id'] == null) {
-          throw const FormatException('Invalid workout set record found in backup.');
-        }
-      }
-    }
+    BackupSerializer.validate(data);
   }
 
   Future<void> importFromJson(Map<String, dynamic> data, {bool overwrite = false}) async {
-    // 1. Pre-validate before touching the database or deleting any data
-    validateBackupData(data);
+    final normalized = BackupSerializer.normalize(data);
 
     final db = await database;
     await db.transaction((txn) async {
@@ -571,35 +459,16 @@ class DBHelper {
         await txn.delete('exercises');
       }
 
-      if (data['exercises'] != null) {
-        for (final item in (data['exercises'] as List)) {
-          await txn.insert(
-            'exercises',
-            Map<String, dynamic>.from(item as Map),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
+      for (final ex in normalized.exercises) {
+        await txn.insert('exercises', ex, conflictAlgorithm: ConflictAlgorithm.replace);
       }
 
-      if (data['workouts'] != null) {
-        for (final item in (data['workouts'] as List)) {
-          await txn.insert(
-            'workouts',
-            Map<String, dynamic>.from(item as Map),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
+      for (final w in normalized.workouts) {
+        await txn.insert('workouts', w, conflictAlgorithm: ConflictAlgorithm.replace);
       }
 
-      final setsList = (data['workout_sets'] ?? data['sets']) as List?;
-      if (setsList != null) {
-        for (final item in setsList) {
-          await txn.insert(
-            'workout_sets',
-            Map<String, dynamic>.from(item as Map),
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
+      for (final s in normalized.sets) {
+        await txn.insert('workout_sets', s, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }

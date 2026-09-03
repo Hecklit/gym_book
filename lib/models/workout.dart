@@ -6,7 +6,7 @@ enum WorkoutFocus {
   fullBody('full_body', 'Full Body', AppTheme.accentGreen),
   upperBody('upper_body', 'Upper Body', AppTheme.accentCyan),
   legDay('leg_day', 'Leg day', AppTheme.accentOrange),
-  skill('skill', 'Skill', Color(0xFFA855F7));
+  skill('skill', 'Skill', AppTheme.accentPurple);
 
   final String key;
   final String label;

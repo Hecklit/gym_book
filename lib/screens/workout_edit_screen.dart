@@ -8,10 +8,11 @@ import '../models/workout_set.dart';
 import '../services/workout_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/exercise_picker_modal.dart';
-import '../widgets/numeric_stepper_field.dart';
-import '../widgets/set_note_dialog.dart';
+import '../widgets/workout_duration_dialog.dart';
 import '../widgets/workout_focus_selector.dart';
+import '../widgets/workout_set_editor.dart';
 
+/// Screen allowing full editing of a completed workout session, its sets, timings, and focus.
 class WorkoutEditScreen extends StatefulWidget {
   final Workout workout;
 
@@ -61,7 +62,6 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
       final moved = exerciseSets.removeAt(oldIndex);
       exerciseSets.insert(newIndex, moved);
 
-      // Re-index setOrder to 1, 2, 3...
       final updatedExerciseSets = <WorkoutSet>[];
       for (int i = 0; i < exerciseSets.length; i++) {
         updatedExerciseSets.add(exerciseSets[i].copyWith(setOrder: i + 1));
@@ -98,7 +98,6 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
       final exerciseId = setToRemove.exerciseId;
       _sets.removeWhere((s) => s.id == setId);
 
-      // Re-index remaining sets for this exercise
       final exerciseSets = _sets.where((s) => s.exerciseId == exerciseId).toList();
       final otherSets = _sets.where((s) => s.exerciseId != exerciseId).toList();
       final updated = <WorkoutSet>[];
@@ -177,165 +176,17 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
             ? widget.workout.endTime!.difference(widget.workout.startTime)
             : const Duration(minutes: 60));
 
-    final initialHours = currentDuration.inHours.clamp(0, 23);
-    final initialMinutes = (currentDuration.inMinutes % 60).clamp(0, 59);
-
-    final hoursCtrl = TextEditingController(text: initialHours.toString());
-    final minsCtrl = TextEditingController(text: initialMinutes.toString());
-
-    await showDialog(
+    final newDuration = await WorkoutDurationDialog.show(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final h = int.tryParse(hoursCtrl.text) ?? 0;
-          final m = int.tryParse(minsCtrl.text) ?? 0;
-          final totalMins = (h * 60 + m).clamp(1, 1440);
-          final previewEnd = _startTime.add(Duration(minutes: totalMins));
-          final timeFmt = DateFormat('HH:mm');
-
-          return AlertDialog(
-            backgroundColor: AppTheme.surfaceBg,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Row(
-              children: [
-                Icon(Icons.timer_outlined, color: AppTheme.accentGreen, size: 22),
-                SizedBox(width: 8),
-                Expanded(child: Text('Edit Workout Duration')),
-              ],
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Specify the workout duration:',
-                    style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      // Hours Input
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Hours', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-                            const SizedBox(height: 4),
-                            TextField(
-                              key: const ValueKey('edit_duration_hours_input'),
-                              controller: hoursCtrl,
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                              decoration: const InputDecoration(
-                                suffixText: 'h',
-                                contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                              ),
-                              onChanged: (_) => setDialogState(() {}),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      // Minutes Input
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Minutes', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-                            const SizedBox(height: 4),
-                            TextField(
-                              key: const ValueKey('edit_duration_minutes_input'),
-                              controller: minsCtrl,
-                              keyboardType: TextInputType.number,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                              decoration: const InputDecoration(
-                                suffixText: 'min',
-                                contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                              ),
-                              onChanged: (_) => setDialogState(() {}),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Quick Presets', style: TextStyle(fontSize: 12, color: AppTheme.textMuted)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      (h: 0, m: 30, label: '30m'),
-                      (h: 0, m: 45, label: '45m'),
-                      (h: 1, m: 0, label: '1h'),
-                      (h: 1, m: 15, label: '1h 15m'),
-                      (h: 1, m: 30, label: '1h 30m'),
-                      (h: 1, m: 45, label: '1h 45m'),
-                      (h: 2, m: 0, label: '2h'),
-                    ].map((preset) {
-                      final isSelected = h == preset.h && m == preset.m;
-                      return ActionChip(
-                        label: Text(preset.label),
-                        backgroundColor: isSelected ? AppTheme.accentGreen.withValues(alpha: 0.2) : AppTheme.cardBg,
-                        side: BorderSide(color: isSelected ? AppTheme.accentGreen : AppTheme.cardBorder),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          color: isSelected ? AppTheme.accentGreen : AppTheme.textSecondary,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        ),
-                        onPressed: () {
-                          hoursCtrl.text = preset.h.toString();
-                          minsCtrl.text = preset.m.toString();
-                          setDialogState(() {});
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.cardBg,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Session: ${timeFmt.format(_startTime)} ➔ ${timeFmt.format(previewEnd)} ($totalMins min)',
-                      style: const TextStyle(fontSize: 12, color: AppTheme.accentCyan, fontWeight: FontWeight.w600),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogCtx),
-                child: const Text('Cancel', style: TextStyle(color: AppTheme.textSecondary)),
-              ),
-              ElevatedButton(
-                key: const ValueKey('apply_duration_button'),
-                onPressed: () {
-                  final finalH = int.tryParse(hoursCtrl.text) ?? 0;
-                  final finalM = int.tryParse(minsCtrl.text) ?? 0;
-                  final totalDuration = Duration(hours: finalH, minutes: finalM);
-                  setState(() {
-                    _endTime = _startTime.add(totalDuration);
-                  });
-                  Navigator.pop(dialogCtx);
-                },
-                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
-                child: const Text('Apply'),
-              ),
-            ],
-          );
-        },
-      ),
+      startTime: _startTime,
+      initialDuration: currentDuration,
     );
+
+    if (newDuration != null && mounted) {
+      setState(() {
+        _endTime = _startTime.add(newDuration);
+      });
+    }
   }
 
   Future<void> _pickDateTime() async {
@@ -400,7 +251,6 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     final unit = provider.weightUnit;
     final exercisesMap = {for (var e in provider.exercises) e.id: e};
 
-    // Identify distinct exercise IDs in the order they appear
     final exerciseIds = <String>[];
     for (final s in _sets) {
       if (!exerciseIds.contains(s.exerciseId)) {
@@ -558,212 +408,16 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
             final exercise = exercisesMap[exId] ?? Exercise(id: exId, name: 'Exercise', createdAt: DateTime.now());
             final exerciseSets = _sets.where((s) => s.exerciseId == exId).toList();
 
-            return Card(
-              margin: const EdgeInsets.only(bottom: 14),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Exercise Title Row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                exercise.name,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                              ),
-                              if (exercise.machineSettings != null && exercise.machineSettings!.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  '⚙️ ${exercise.machineSettings!}',
-                                  style: const TextStyle(fontSize: 12, color: AppTheme.accentCyan, fontWeight: FontWeight.w600),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
-                          tooltip: 'Remove Exercise',
-                          onPressed: () => _removeExercise(exId, exercise.name),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 8),
-                    const Divider(height: 1),
-                    const SizedBox(height: 8),
-
-                    // Table Header
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 16, child: Icon(Icons.drag_indicator, size: 14, color: AppTheme.textMuted)),
-                          const SizedBox(width: 2),
-                          const SizedBox(width: 24, child: Text('SET', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
-                          const SizedBox(width: 3),
-                          Expanded(flex: 11, child: Text('WEIGHT ($unit)', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
-                          const SizedBox(width: 3),
-                          const Expanded(flex: 9, child: Text('REPS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.textMuted), textAlign: TextAlign.center)),
-                          const SizedBox(width: 3),
-                          const SizedBox(width: 30),
-                        ],
-                      ),
-                    ),
-
-                    // Reorderable list of sets
-                    ReorderableListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      buildDefaultDragHandles: false,
-                      itemCount: exerciseSets.length,
-                      onReorder: (oldIndex, newIndex) => _reorderSets(exId, oldIndex, newIndex),
-                      itemBuilder: (context, index) {
-                        final set = exerciseSets[index];
-
-                        return Container(
-                          key: ValueKey(set.id),
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppTheme.surfaceBg,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  // Drag Handle to reorder
-                                  ReorderableDragStartListener(
-                                    index: index,
-                                    child: const SizedBox(
-                                      width: 16,
-                                      height: 36,
-                                      child: Icon(Icons.drag_indicator, color: AppTheme.accentCyan, size: 14),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-
-                                  // Set Number Badge (Tap to toggle warmup)
-                                  GestureDetector(
-                                    onTap: () => _updateSet(set.id, isWarmup: !set.isWarmup),
-                                    child: SizedBox(
-                                      width: 24,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: set.isWarmup ? AppTheme.accentOrange.withValues(alpha: 0.2) : AppTheme.cardBg,
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Center(
-                                          child: Text(
-                                            set.isWarmup ? 'W' : '${set.setOrder}',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: set.isWarmup ? AppTheme.accentOrange : AppTheme.textSecondary,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-
-                                  const SizedBox(width: 3),
-
-                                  // Weight input with quick steppers
-                                  Expanded(
-                                    flex: 11,
-                                    child: WeightStepperField(
-                                      initialWeight: set.weight,
-                                      onChanged: (w) => _updateSet(set.id, weight: w),
-                                    ),
-                                  ),
-
-                                  const SizedBox(width: 3),
-
-                                  // Reps input with quick steppers
-                                  Expanded(
-                                    flex: 9,
-                                    child: RepsStepperField(
-                                      initialReps: set.reps,
-                                      onChanged: (r) => _updateSet(set.id, reps: r),
-                                    ),
-                                  ),
-
-                                  const SizedBox(width: 3),
-
-                                  // Delete Set Button
-                                  SizedBox(
-                                    width: 30,
-                                    child: IconButton(
-                                      padding: EdgeInsets.zero,
-                                      icon: const Icon(Icons.delete_outline, size: 16, color: Colors.redAccent),
-                                      tooltip: 'Delete Set',
-                                      onPressed: () => _deleteSet(set.id),
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              // Note chip
-                              Padding(
-                                padding: const EdgeInsets.only(left: 32, bottom: 4),
-                                child: InkWell(
-                                  onTap: () => SetNoteDialog.show(
-                                    context,
-                                    setOrder: set.setOrder,
-                                    initialNote: set.note,
-                                    onSave: (note) => _updateSet(set.id, note: note),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        set.note != null ? Icons.chat_bubble : Icons.add_comment_outlined,
-                                        size: 11,
-                                        color: set.note != null ? AppTheme.accentOrange : AppTheme.textMuted,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        set.note ?? 'add note',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: set.note != null ? AppTheme.accentOrange : AppTheme.textMuted,
-                                          fontStyle: set.note != null ? FontStyle.normal : FontStyle.italic,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    // Add Set button for this exercise
-                    OutlinedButton.icon(
-                      onPressed: () => _addSet(exId),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Add Set', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(38),
-                        side: const BorderSide(color: AppTheme.cardBorder),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            return WorkoutSetEditor(
+              key: ValueKey(exId),
+              exercise: exercise,
+              sets: exerciseSets,
+              unit: unit,
+              onReorder: (oldIndex, newIndex) => _reorderSets(exId, oldIndex, newIndex),
+              onUpdateSet: _updateSet,
+              onDeleteSet: _deleteSet,
+              onAddSet: () => _addSet(exId),
+              onRemoveExercise: () => _removeExercise(exId, exercise.name),
             );
           }),
 
@@ -786,4 +440,3 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     );
   }
 }
-

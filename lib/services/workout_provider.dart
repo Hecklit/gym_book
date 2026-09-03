@@ -8,11 +8,13 @@ import '../models/exercise_progress.dart';
 import '../models/workout.dart';
 import '../models/workout_set.dart';
 import '../database/db_helper.dart';
+import 'rest_timer_service.dart';
 import 'sound_service.dart';
 
 class WorkoutProvider extends ChangeNotifier {
   static const _uuid = Uuid();
   final DBHelper _dbHelper = DBHelper.instance;
+  final RestTimerService _timerService = RestTimerService();
 
   // Exercises
   List<Exercise> _exercises = [];
@@ -39,15 +41,11 @@ class WorkoutProvider extends ChangeNotifier {
   final Map<String, List<WorkoutSet>> _previousSetsCache = {};
   Map<String, List<WorkoutSet>> get previousSetsCache => _previousSetsCache;
 
-  // Rest Timer
-  Timer? _restTimer;
-  int _restTimerRemaining = 0;
-  int _restTimerTotal = 90;
-  bool _isTimerRunning = false;
-
-  int get restTimerRemaining => _restTimerRemaining;
-  int get restTimerTotal => _restTimerTotal;
-  bool get isTimerRunning => _isTimerRunning;
+  // Rest Timer (Delegated to RestTimerService)
+  RestTimerService get timerService => _timerService;
+  int get restTimerRemaining => _timerService.remainingSeconds;
+  int get restTimerTotal => _timerService.totalSeconds;
+  bool get isTimerRunning => _timerService.isRunning;
 
   // User Settings
   String _weightUnit = 'kg';
@@ -87,6 +85,8 @@ class WorkoutProvider extends ChangeNotifier {
 
   // Initialization
   Future<void> init() async {
+    _timerService.stop();
+    _timerService.setOnTimerFinished(_onTimerFinished);
     await loadSettings();
     await loadExercises();
     await loadWorkouts();
@@ -520,34 +520,17 @@ class WorkoutProvider extends ChangeNotifier {
   // ================= REST TIMER =================
 
   void startRestTimer([int durationSeconds = 90]) {
-    _restTimer?.cancel();
-    _restTimerTotal = durationSeconds;
-    _restTimerRemaining = durationSeconds;
-    _isTimerRunning = true;
+    _timerService.start(durationSeconds);
     notifyListeners();
-
-    _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_restTimerRemaining > 0) {
-        _restTimerRemaining--;
-        notifyListeners();
-      } else {
-        stopRestTimer();
-        _onTimerFinished();
-      }
-    });
   }
 
   void addTimerSeconds(int seconds) {
-    _restTimerRemaining += seconds;
-    _restTimerTotal += seconds;
+    _timerService.addSeconds(seconds);
     notifyListeners();
   }
 
   void stopRestTimer() {
-    _restTimer?.cancel();
-    _restTimer = null;
-    _isTimerRunning = false;
-    _restTimerRemaining = 0;
+    _timerService.stop();
     notifyListeners();
   }
 
@@ -558,11 +541,5 @@ class WorkoutProvider extends ChangeNotifier {
     if (_vibrateOnTimerEnd) {
       HapticFeedback.heavyImpact();
     }
-  }
-
-  @override
-  void dispose() {
-    _restTimer?.cancel();
-    super.dispose();
   }
 }

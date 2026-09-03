@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.11] - 2026-09-03
+### Changed
+- **Architectural Cleanup & Modularization**:
+  - Extracted pure domain math & 1RM calculator into `ProgressionCalculator` (`lib/domain/progression_calculator.dart`).
+  - Extracted backup validation, normalization, and JSON conversion into `BackupSerializer` (`lib/services/backup_serializer.dart`).
+  - Decoupled countdown timer state and tick isolation into `RestTimerService` (`lib/services/rest_timer_service.dart`).
+  - Modularized `WorkoutHistoryScreen` with `WorkoutHistoryCard` and `ExerciseProgressTab`.
+  - Modularized `WorkoutEditScreen` with `WorkoutSetEditor` and `WorkoutDurationDialog`.
+  - Added centralized `AppTheme.accentPurple` for `WorkoutFocus.skill`.
+
+---
+
 ## [1.0.10] - 2026-09-03
 ### Added
 - **Rest Timer Beep Tone**: Implemented synthesized 3-pulse audio alert tone (1000Hz, 1000Hz, 1400Hz in 44.1kHz 16-bit PCM WAV) via `SoundService` whenever the rest timer finishes.
