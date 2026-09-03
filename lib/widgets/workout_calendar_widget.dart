@@ -13,20 +13,26 @@ class WorkoutCalendarWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    // Exactly 4 months: 3 months ago (month - 3) to end of current month
-    final startDate = DateTime(now.year, now.month - 3, 1);
-    final endDate = DateTime(now.year, now.month, DateUtils.getDaysInMonth(now.year, now.month));
+    final today = DateTime(now.year, now.month, now.day);
 
-    // Align start to the Monday of that week (weekday: 1 = Mon, 7 = Sun)
-    final startMonday = startDate.subtract(Duration(days: startDate.weekday - 1));
-    final totalDays = endDate.difference(startMonday).inDays + 1;
-    final weeksCount = (totalDays / 7).ceil();
+    // 17 full past weeks (Mon-Sun) + 1 current week ending on today (~4 months)
+    const numPastWeeks = 17;
+    const totalWeeks = numPastWeeks + 1; // 18 columns
 
-    // Set of workout date keys: "YYYY-MM-DD"
-    final workoutDays = <String>{};
+    // Current week Monday (weekday: 1 = Mon ... 7 = Sun)
+    final currentWeekMonday = today.subtract(Duration(days: today.weekday - 1));
+    final startMonday = currentWeekMonday.subtract(const Duration(days: numPastWeeks * 7));
+
+    // Map dayKey ("YYYY-MM-DD") -> WorkoutFocus
+    final dayFocusMap = <String, WorkoutFocus>{};
     for (final w in workouts) {
       final d = w.startTime;
-      workoutDays.add('${d.year}-${d.month}-${d.day}');
+      final key = '${d.year}-${d.month}-${d.day}';
+      final focus = w.workoutFocus;
+      // Prioritize specialized focus over default if multiple on same day
+      if (!dayFocusMap.containsKey(key) || (dayFocusMap[key] == WorkoutFocus.fullBody && focus != WorkoutFocus.fullBody)) {
+        dayFocusMap[key] = focus;
+      }
     }
 
     final dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -46,17 +52,19 @@ class WorkoutCalendarWidget extends StatelessWidget {
             const cellGap = 2.5;
 
             final availableForGrid = constraints.maxWidth - letterColWidth - letterGridGap;
-            final squareSize = ((availableForGrid - (weeksCount - 1) * cellGap) / weeksCount).clamp(8.0, 15.0);
+            final squareSize = ((availableForGrid - (totalWeeks - 1) * cellGap) / totalWeeks).clamp(8.0, 15.0);
 
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // First letter of the days on the left side
+                // Day of week letters on the left side
                 SizedBox(
                   width: letterColWidth,
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: List.generate(7, (idx) {
                       return Container(
+                        width: letterColWidth,
                         height: squareSize,
                         margin: EdgeInsets.only(bottom: idx == 6 ? 0 : cellGap),
                         alignment: Alignment.center,
@@ -76,38 +84,42 @@ class WorkoutCalendarWidget extends StatelessWidget {
 
                 const SizedBox(width: letterGridGap),
 
-                // Only filled or not filled squares for the 4 months
+                // Grid of squares: 17 full weeks (Mon-Sun) + current week ending on today
                 Expanded(
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: List.generate(weeksCount, (weekIdx) {
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: List.generate(totalWeeks, (weekIdx) {
                       return Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: List.generate(7, (dayIdx) {
                           final dayDate = startMonday.add(Duration(days: (weekIdx * 7) + dayIdx));
-                          final isOutOfRange = dayDate.isBefore(startDate) || dayDate.isAfter(endDate);
+                          final isFuture = dayDate.isAfter(today);
 
-                          if (isOutOfRange) {
-                            return SizedBox(
+                          // Invisible placeholder for future days (exact same size & margin to preserve top-alignment)
+                          if (isFuture) {
+                            return Container(
                               width: squareSize,
                               height: squareSize,
-                              child: Container(
-                                margin: EdgeInsets.only(bottom: dayIdx == 6 ? 0 : cellGap),
-                              ),
+                              margin: EdgeInsets.only(bottom: dayIdx == 6 ? 0 : cellGap),
                             );
                           }
 
                           final key = '${dayDate.year}-${dayDate.month}-${dayDate.day}';
-                          final hasWorkout = workoutDays.contains(key);
+                          final focus = dayFocusMap[key];
+                          final hasWorkout = focus != null;
+                          final squareColor = hasWorkout ? focus.color : AppTheme.surfaceBg;
+                          final borderColor = hasWorkout ? focus.color : AppTheme.cardBorder.withValues(alpha: 0.6);
 
                           return Container(
                             width: squareSize,
                             height: squareSize,
                             margin: EdgeInsets.only(bottom: dayIdx == 6 ? 0 : cellGap),
                             decoration: BoxDecoration(
-                              color: hasWorkout ? AppTheme.accentGreen : AppTheme.surfaceBg,
+                              color: squareColor,
                               borderRadius: BorderRadius.circular(2),
                               border: Border.all(
-                                color: hasWorkout ? AppTheme.accentGreen : AppTheme.cardBorder.withValues(alpha: 0.6),
+                                color: borderColor,
                                 width: 0.8,
                               ),
                             ),

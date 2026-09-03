@@ -247,17 +247,24 @@ class WorkoutProvider extends ChangeNotifier {
 
   // ================= ACTIVE WORKOUT =================
 
-  Future<void> startWorkout({String? title}) async {
+  Future<void> startWorkout({String? title, String focus = 'full_body'}) async {
     final now = DateTime.now();
     _activeWorkout = Workout(
       id: _uuid.v4(),
       title: title ?? 'Workout',
       startTime: now,
       isCompleted: false,
+      focus: focus,
       sets: [],
     );
     _activeExercises = [];
     _previousSetsCache.clear();
+    notifyListeners();
+  }
+
+  void setActiveWorkoutFocus(String focus) {
+    if (_activeWorkout == null) return;
+    _activeWorkout = _activeWorkout!.copyWith(focus: focus);
     notifyListeners();
   }
 
@@ -317,6 +324,7 @@ class WorkoutProvider extends ChangeNotifier {
       title: title ?? previousWorkout.title ?? 'Workout',
       startTime: now,
       isCompleted: false,
+      focus: previousWorkout.focus,
       sets: newSets,
     );
 
@@ -464,7 +472,7 @@ class WorkoutProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> finishWorkout({String? workoutTitle, String? notes}) async {
+  Future<void> finishWorkout({String? workoutTitle, String? notes, String? focus}) async {
     if (_activeWorkout == null) return;
 
     // Filter to only completed sets or save all
@@ -476,6 +484,7 @@ class WorkoutProvider extends ChangeNotifier {
         title: workoutTitle ?? _activeWorkout!.title,
         endTime: DateTime.now(),
         notes: notes,
+        focus: focus ?? _activeWorkout!.focus,
         isCompleted: true,
         sets: setsToSave,
       );

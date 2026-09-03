@@ -6,6 +6,7 @@ import '../widgets/active_workout_timer_text.dart';
 import '../widgets/exercise_card_widget.dart';
 import '../widgets/exercise_picker_modal.dart';
 import '../widgets/rest_timer_widget.dart';
+import '../widgets/workout_focus_selector.dart';
 
 class ActiveWorkoutScreen extends StatefulWidget {
   const ActiveWorkoutScreen({super.key});
@@ -83,7 +84,22 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
             Text('Completed Sets: $completedSets sets'),
             const SizedBox(height: 4),
             Text('Total Volume: ${totalVol.toStringAsFixed(1)} $unit'),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+            const Text('Workout Focus', style: TextStyle(fontSize: 12, color: AppTheme.textMuted, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            StatefulBuilder(
+              builder: (context, setDialogState) {
+                return WorkoutFocusSelector(
+                  compact: true,
+                  selectedFocus: workout.focus,
+                  onFocusChanged: (f) {
+                    provider.setActiveWorkoutFocus(f);
+                    setDialogState(() {});
+                  },
+                );
+              },
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _titleController,
               decoration: const InputDecoration(labelText: 'Workout Title'),
@@ -208,6 +224,16 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: WorkoutFocusSelector(
+              compact: true,
+              selectedFocus: activeWorkout.focus,
+              onFocusChanged: (newFocus) {
+                provider.setActiveWorkoutFocus(newFocus);
+              },
+            ),
+          ),
           Expanded(
             child: activeExercises.isEmpty
                 ? Center(

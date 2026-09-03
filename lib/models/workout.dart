@@ -1,4 +1,29 @@
+import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 import 'workout_set.dart';
+
+enum WorkoutFocus {
+  fullBody('full_body', 'Full Body', AppTheme.accentGreen),
+  upperBody('upper_body', 'Upper Body', AppTheme.accentCyan),
+  legDay('leg_day', 'Leg day', AppTheme.accentOrange),
+  skill('skill', 'Skill', Color(0xFFA855F7));
+
+  final String key;
+  final String label;
+  final Color color;
+
+  const WorkoutFocus(this.key, this.label, this.color);
+
+  static WorkoutFocus fromKey(String? key) {
+    if (key == null) return WorkoutFocus.fullBody;
+    for (final f in WorkoutFocus.values) {
+      if (f.key.toLowerCase() == key.toLowerCase() || f.label.toLowerCase() == key.toLowerCase()) {
+        return f;
+      }
+    }
+    return WorkoutFocus.fullBody;
+  }
+}
 
 class Workout {
   final String id;
@@ -7,6 +32,7 @@ class Workout {
   final DateTime? endTime;
   final String? notes;
   final bool isCompleted;
+  final String focus;
   final List<WorkoutSet> sets;
 
   Workout({
@@ -16,8 +42,11 @@ class Workout {
     this.endTime,
     this.notes,
     this.isCompleted = true,
+    this.focus = 'full_body',
     this.sets = const [],
   });
+
+  WorkoutFocus get workoutFocus => WorkoutFocus.fromKey(focus);
 
   int get durationInMinutes {
     if (endTime == null) {
@@ -54,6 +83,7 @@ class Workout {
     DateTime? endTime,
     String? notes,
     bool? isCompleted,
+    String? focus,
     List<WorkoutSet>? sets,
   }) {
     return Workout(
@@ -63,6 +93,7 @@ class Workout {
       endTime: endTime ?? this.endTime,
       notes: notes ?? this.notes,
       isCompleted: isCompleted ?? this.isCompleted,
+      focus: focus ?? this.focus,
       sets: sets ?? this.sets,
     );
   }
@@ -75,6 +106,7 @@ class Workout {
       'end_time': endTime?.millisecondsSinceEpoch,
       'notes': notes,
       'is_completed': isCompleted ? 1 : 0,
+      'focus': focus,
     };
   }
 
@@ -88,6 +120,7 @@ class Workout {
           : null,
       notes: map['notes'] as String?,
       isCompleted: (map['is_completed'] as int? ?? 1) == 1,
+      focus: map['focus'] as String? ?? 'full_body',
       sets: sets,
     );
   }

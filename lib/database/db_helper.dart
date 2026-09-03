@@ -35,6 +35,11 @@ class DBHelper {
       version: 1,
       onCreate: _createDB,
       onConfigure: _onConfigure,
+      onOpen: (db) async {
+        try {
+          await db.execute("ALTER TABLE workouts ADD COLUMN focus TEXT DEFAULT 'full_body'");
+        } catch (_) {}
+      },
     );
 
     return db;
@@ -64,7 +69,8 @@ class DBHelper {
         start_time INTEGER NOT NULL,
         end_time INTEGER,
         notes TEXT,
-        is_completed INTEGER DEFAULT 1
+        is_completed INTEGER DEFAULT 1,
+        focus TEXT DEFAULT 'full_body'
       )
     ''');
 

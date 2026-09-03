@@ -126,10 +126,33 @@ class _WorkoutHistoryScreenState extends State<WorkoutHistoryScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
-                        child: Text(
-                          workout.title ?? 'Workout',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-                          overflow: TextOverflow.ellipsis,
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                workout.title ?? 'Workout',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: workout.workoutFocus.color.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: workout.workoutFocus.color.withValues(alpha: 0.5), width: 0.8),
+                              ),
+                              child: Text(
+                                workout.workoutFocus.label,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: workout.workoutFocus.color,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 8),

@@ -13,6 +13,7 @@ import 'package:gym_book/services/workout_provider.dart';
 import 'package:gym_book/widgets/numeric_stepper_field.dart';
 import 'package:gym_book/widgets/set_note_dialog.dart';
 import 'package:gym_book/widgets/workout_calendar_widget.dart';
+import 'package:gym_book/widgets/workout_focus_selector.dart';
 import 'package:gym_book/screens/workout_history_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -808,6 +809,67 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(WorkoutCalendarWidget), findsOneWidget);
+    });
+  });
+
+  group('WorkoutFocus and WorkoutFocusSelector Tests', () {
+    test('WorkoutFocus enum mapping and defaults', () {
+      expect(WorkoutFocus.fromKey('full_body'), WorkoutFocus.fullBody);
+      expect(WorkoutFocus.fromKey('Full Body'), WorkoutFocus.fullBody);
+      expect(WorkoutFocus.fromKey('upper_body'), WorkoutFocus.upperBody);
+      expect(WorkoutFocus.fromKey('leg_day'), WorkoutFocus.legDay);
+      expect(WorkoutFocus.fromKey('Leg day'), WorkoutFocus.legDay);
+      expect(WorkoutFocus.fromKey('skill'), WorkoutFocus.skill);
+      expect(WorkoutFocus.fromKey('unknown'), WorkoutFocus.fullBody);
+      expect(WorkoutFocus.fromKey(null), WorkoutFocus.fullBody);
+    });
+
+    testWidgets('WorkoutFocusSelector renders all 4 options and responds to tap', (tester) async {
+      String selected = 'full_body';
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return WorkoutFocusSelector(
+                  selectedFocus: selected,
+                  onFocusChanged: (f) => setState(() => selected = f),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Full Body'), findsOneWidget);
+      expect(find.text('Upper Body'), findsOneWidget);
+      expect(find.text('Leg day'), findsOneWidget);
+      expect(find.text('Skill'), findsOneWidget);
+
+      // Tap Leg day
+      await tester.tap(find.text('Leg day'));
+      await tester.pumpAndSettle();
+      expect(selected, 'leg_day');
+
+      // Tap Skill
+      await tester.tap(find.text('Skill'));
+      await tester.pumpAndSettle();
+      expect(selected, 'skill');
+    });
+
+    testWidgets('Active workout focus can be updated via WorkoutProvider', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      await provider.startWorkout(title: 'Leg Blast');
+      expect(provider.activeWorkout!.focus, 'full_body');
+
+      provider.setActiveWorkoutFocus('leg_day');
+      expect(provider.activeWorkout!.focus, 'leg_day');
+      expect(provider.activeWorkout!.workoutFocus, WorkoutFocus.legDay);
     });
   });
 }

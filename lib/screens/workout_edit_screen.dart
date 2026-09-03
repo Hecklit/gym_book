@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../widgets/exercise_picker_modal.dart';
 import '../widgets/numeric_stepper_field.dart';
 import '../widgets/set_note_dialog.dart';
+import '../widgets/workout_focus_selector.dart';
 
 class WorkoutEditScreen extends StatefulWidget {
   final Workout workout;
@@ -25,6 +26,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
   late TextEditingController _titleController;
   late DateTime _startTime;
   DateTime? _endTime;
+  late String _selectedFocus;
   late List<WorkoutSet> _sets;
   bool _isSaving = false;
 
@@ -34,6 +36,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
     _titleController = TextEditingController(text: widget.workout.title ?? 'Workout');
     _startTime = widget.workout.startTime;
     _endTime = widget.workout.endTime;
+    _selectedFocus = widget.workout.focus;
     _sets = List<WorkoutSet>.from(widget.workout.sets);
   }
 
@@ -377,6 +380,7 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
       title: _titleController.text.trim().isEmpty ? 'Workout' : _titleController.text.trim(),
       startTime: _startTime,
       endTime: _endTime,
+      focus: _selectedFocus,
       sets: _sets,
     );
 
@@ -466,6 +470,15 @@ class _WorkoutEditScreenState extends State<WorkoutEditScreen> {
                     isDense: true,
                   ),
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                const Text('Workout Focus', style: TextStyle(fontSize: 12, color: AppTheme.textMuted, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                WorkoutFocusSelector(
+                  selectedFocus: _selectedFocus,
+                  onFocusChanged: (f) {
+                    setState(() => _selectedFocus = f);
+                  },
                 ),
                 const SizedBox(height: 12),
                 InkWell(
