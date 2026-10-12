@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.15] - 2026-10-12
+### Added
+- **In-Workout PR Targets & 6-Month Records HUD**:
+  - Displays a persistent, non-collapsible target HUD on exercise cards during active workouts.
+  - Shows **Max Weight** and **Best Set Volume** (`weight * reps`) benchmarks.
+  - Compares against both *Last Time* performance and the lifter's *6-Month PR* with relative age indicators (`Today`, `Yesterday`, `3d ago`, `2w ago`, `3mo ago`).
+  - Stale PR indicator (`oldestPRMetric`) highlights which record has stood the longest without being broken to help choose progression focus.
+  - Highlights real-time PR breakthroughs during the session with glowing badges.
+- **Live Total Reps Counter**:
+  - Live total reps counter badge (`Total Reps: N`) in the volume footer counting all reps (both completed and planned) for seamless workout planning across hypertrophy and strength regimes.
+- **Domain Progression & Target Calculations**:
+  - Added `PRRecord`, `ExercisePRTargets`, and `ProgressionCalculator.computePRTargets` in the domain layer.
+  - Added unit and widget tests for formatted PR age, record calculation, stale PR detection, and live rep counting.
+
+---
+
 ## [1.0.14] - 2026-09-03
 ### Added
 - **3-Tab Exercise Progression Statistics**:

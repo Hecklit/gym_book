@@ -267,6 +267,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                           exercise: exercise,
                           sets: sets,
                           previousSets: prevSets,
+                          prTargets: provider.prTargetsCache[exercise.id],
                         );
                       }),
                       Padding(

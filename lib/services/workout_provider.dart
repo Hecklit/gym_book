@@ -8,6 +8,7 @@ import '../models/exercise_progress.dart';
 import '../models/workout.dart';
 import '../models/workout_set.dart';
 import '../database/db_helper.dart';
+import '../domain/progression_calculator.dart';
 import 'rest_timer_service.dart';
 import 'sound_service.dart';
 
@@ -48,6 +49,11 @@ class WorkoutProvider extends ChangeNotifier {
   // Previous sets cache: exerciseId -> List<WorkoutSet>
   final Map<String, List<WorkoutSet>> _previousSetsCache = {};
   Map<String, List<WorkoutSet>> get previousSetsCache => _previousSetsCache;
+
+  // PR Targets cache: exerciseId -> ExercisePRTargets
+  final Map<String, ExercisePRTargets> _prTargetsCache = {};
+  Map<String, ExercisePRTargets> get prTargetsCache => _prTargetsCache;
+  ExercisePRTargets? getPRTargets(String exerciseId) => _prTargetsCache[exerciseId];
 
   // Read-only / Locked exercises in active workout
   final Set<String> _readOnlyExerciseIds = {};
@@ -307,6 +313,7 @@ class WorkoutProvider extends ChangeNotifier {
     );
     _activeExercises = [];
     _previousSetsCache.clear();
+    _prTargetsCache.clear();
     _readOnlyExerciseIds.clear();
     notifyListeners();
   }
@@ -360,11 +367,17 @@ class WorkoutProvider extends ChangeNotifier {
       ));
     }
 
-    // 3. Cache previous sets for direct reference and glance
+    // 3. Cache previous sets and PR targets for direct reference and glance
     _previousSetsCache.clear();
+    _prTargetsCache.clear();
     for (final ex in copiedExercises) {
       final prevSets = previousWorkout.sets.where((s) => s.exerciseId == ex.id).toList();
       _previousSetsCache[ex.id] = prevSets;
+      final prTargets = await _dbHelper.getExercisePRTargets(
+        ex.id,
+        excludeWorkoutId: newWorkoutId,
+      );
+      _prTargetsCache[ex.id] = prTargets;
     }
 
     _activeExercises = copiedExercises;
@@ -385,12 +398,18 @@ class WorkoutProvider extends ChangeNotifier {
     if (_activeWorkout == null) return;
     if (!_activeExercises.any((e) => e.id == exercise.id)) {
       _activeExercises.add(exercise);
-      // Fetch previous sets for this exercise to pre-populate / display
+      // Fetch previous sets and PR targets for this exercise to pre-populate / display
       final prevSets = await _dbHelper.getLastSetsForExercise(
         exercise.id,
         excludeWorkoutId: _activeWorkout!.id,
       );
       _previousSetsCache[exercise.id] = prevSets;
+
+      final prTargets = await _dbHelper.getExercisePRTargets(
+        exercise.id,
+        excludeWorkoutId: _activeWorkout!.id,
+      );
+      _prTargetsCache[exercise.id] = prTargets;
 
       // Add default first set
       double defaultWeight = 20.0;
@@ -413,6 +432,8 @@ class WorkoutProvider extends ChangeNotifier {
     if (_activeWorkout == null) return;
     _activeExercises.removeWhere((e) => e.id == exerciseId);
     _readOnlyExerciseIds.remove(exerciseId);
+    _previousSetsCache.remove(exerciseId);
+    _prTargetsCache.remove(exerciseId);
     final updatedSets = _activeWorkout!.sets.where((s) => s.exerciseId != exerciseId).toList();
     _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
     notifyListeners();
@@ -547,6 +568,7 @@ class WorkoutProvider extends ChangeNotifier {
     _activeWorkout = null;
     _activeExercises = [];
     _previousSetsCache.clear();
+    _prTargetsCache.clear();
     _readOnlyExerciseIds.clear();
     stopRestTimer();
     notifyListeners();
@@ -556,6 +578,7 @@ class WorkoutProvider extends ChangeNotifier {
     _activeWorkout = null;
     _activeExercises = [];
     _previousSetsCache.clear();
+    _prTargetsCache.clear();
     _readOnlyExerciseIds.clear();
     stopRestTimer();
     notifyListeners();

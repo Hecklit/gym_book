@@ -406,6 +406,31 @@ class DBHelper {
     return rows;
   }
 
+  /// Gets completed sets for an exercise to compute in-workout PR targets (Last Time vs 6-Month PR).
+  Future<ExercisePRTargets> getExercisePRTargets(String exerciseId, {String? excludeWorkoutId}) async {
+    final db = await database;
+    String query = '''
+      SELECT 
+        w.id as workout_id,
+        w.start_time,
+        ws.weight,
+        ws.reps,
+        ws.is_warmup
+      FROM workout_sets ws
+      INNER JOIN workouts w ON ws.workout_id = w.id
+      WHERE ws.exercise_id = ? AND w.is_completed = 1 AND ws.is_completed = 1 AND ws.is_warmup = 0
+    ''';
+    final List<dynamic> args = [exerciseId];
+    if (excludeWorkoutId != null) {
+      query += ' AND w.id != ?';
+      args.add(excludeWorkoutId);
+    }
+    query += ' ORDER BY w.start_time DESC, ws.set_order ASC';
+
+    final rows = await db.rawQuery(query, args);
+    return ProgressionCalculator.computePRTargets(exerciseId, rows);
+  }
+
   /// Calculates progress (gains, losses, neutral) across all sessions for each exercise
   Future<List<ExerciseProgress>> getExercisesProgression() async {
     final db = await database;

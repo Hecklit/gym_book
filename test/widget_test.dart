@@ -1103,6 +1103,150 @@ void main() {
       expect(find.text('ALL-TIME MAX WEIGHT'), findsOneWidget);
       expect(find.text('Highest Weight per Workout'), findsOneWidget);
     });
+
+    test('PRRecord.formattedAge formats relative age correctly', () {
+      final now = DateTime(2026, 10, 12, 12, 0, 0);
+
+      final recToday = PRRecord(value: 100, weight: 100, reps: 5, date: now);
+      expect(recToday.formattedAge(now), 'Today');
+
+      final recYesterday = PRRecord(value: 100, weight: 100, reps: 5, date: now.subtract(const Duration(days: 1)));
+      expect(recYesterday.formattedAge(now), 'Yesterday');
+
+      final rec3Days = PRRecord(value: 100, weight: 100, reps: 5, date: now.subtract(const Duration(days: 3)));
+      expect(rec3Days.formattedAge(now), '3d ago');
+
+      final rec2Weeks = PRRecord(value: 100, weight: 100, reps: 5, date: now.subtract(const Duration(days: 14)));
+      expect(rec2Weeks.formattedAge(now), '2w ago');
+
+      final rec3Months = PRRecord(value: 100, weight: 100, reps: 5, date: now.subtract(const Duration(days: 90)));
+      expect(rec3Months.formattedAge(now), '3mo ago');
+
+      final rec2Years = PRRecord(value: 100, weight: 100, reps: 5, date: now.subtract(const Duration(days: 730)));
+      expect(rec2Years.formattedAge(now), '2y ago');
+    });
+
+    test('ProgressionCalculator.computePRTargets calculates Last Time and 6-Month PRs correctly', () {
+      final now = DateTime(2026, 10, 12, 12, 0, 0);
+      final workoutLastTime = now.subtract(const Duration(days: 4));
+      final workout3MonthsAgo = now.subtract(const Duration(days: 90));
+      final workout8MonthsAgo = now.subtract(const Duration(days: 240));
+
+      final rawSets = [
+        // Workout 8 months ago: 120kg x 1 (beyond 6 months)
+        {
+          'workout_id': 'w_old',
+          'start_time': workout8MonthsAgo.millisecondsSinceEpoch,
+          'weight': 120.0,
+          'reps': 1,
+          'is_warmup': 0,
+        },
+        // Workout 3 months ago: 100kg x 8 (100kg weight, 800kg set vol)
+        {
+          'workout_id': 'w_3m',
+          'start_time': workout3MonthsAgo.millisecondsSinceEpoch,
+          'weight': 100.0,
+          'reps': 8,
+          'is_warmup': 0,
+        },
+        // Workout 4 days ago (Last Time): 50kg warmup + 95kg x 6
+        {
+          'workout_id': 'w_last',
+          'start_time': workoutLastTime.millisecondsSinceEpoch,
+          'weight': 50.0,
+          'reps': 10,
+          'is_warmup': 1,
+        },
+        {
+          'workout_id': 'w_last',
+          'start_time': workoutLastTime.millisecondsSinceEpoch,
+          'weight': 95.0,
+          'reps': 6,
+          'is_warmup': 0,
+        },
+      ];
+
+      final targets = ProgressionCalculator.computePRTargets('ex1', rawSets, now: now);
+
+      expect(targets.hasAnyTargets, isTrue);
+
+      // Last Time should reflect w_last non-warmup
+      expect(targets.lastMaxWeight?.value, 95.0);
+      expect(targets.lastMaxWeight?.reps, 6);
+      expect(targets.lastMaxSetVolume?.value, 570.0);
+
+      // 6-Month PR should include w_3m, but exclude w_old (>180 days)
+      expect(targets.sixMonthMaxWeight?.value, 100.0);
+      expect(targets.sixMonthMaxWeight?.reps, 8);
+      expect(targets.sixMonthMaxSetVolume?.value, 800.0);
+    });
+
+    test('ExercisePRTargets.oldestPRMetric identifies stale record', () {
+      final now = DateTime(2026, 10, 12, 12, 0, 0);
+      final oldDate = now.subtract(const Duration(days: 60));
+      final recentDate = now.subtract(const Duration(days: 10));
+
+      final weightStale = ExercisePRTargets(
+        exerciseId: 'ex1',
+        sixMonthMaxWeight: PRRecord(value: 100, weight: 100, reps: 5, date: oldDate),
+        sixMonthMaxSetVolume: PRRecord(value: 800, weight: 80, reps: 10, date: recentDate),
+      );
+      expect(weightStale.oldestPRMetric, 'weight');
+
+      final volumeStale = ExercisePRTargets(
+        exerciseId: 'ex1',
+        sixMonthMaxWeight: PRRecord(value: 100, weight: 100, reps: 5, date: recentDate),
+        sixMonthMaxSetVolume: PRRecord(value: 800, weight: 80, reps: 10, date: oldDate),
+      );
+      expect(volumeStale.oldestPRMetric, 'set_volume');
+    });
+
+    testWidgets('ExerciseCardWidget displays non-collapsible PR targets HUD and counts all reps', (WidgetTester tester) async {
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      final ex = Exercise(id: 'ex_pr', name: 'Bench Press', category: 'Chest', createdAt: DateTime.now());
+
+      // 2 sets: 1 completed (10 reps), 1 uncompleted (6 reps) -> Total Reps = 16
+      final set1 = WorkoutSet(id: 's1', workoutId: 'w1', exerciseId: ex.id, setOrder: 1, weight: 80.0, reps: 10, isCompleted: true, createdAt: DateTime.now());
+      final set2 = WorkoutSet(id: 's2', workoutId: 'w1', exerciseId: ex.id, setOrder: 2, weight: 85.0, reps: 6, isCompleted: false, createdAt: DateTime.now());
+
+      final prTargets = ExercisePRTargets(
+        exerciseId: ex.id,
+        lastMaxWeight: PRRecord(value: 80.0, weight: 80.0, reps: 10, date: DateTime.now().subtract(const Duration(days: 3))),
+        sixMonthMaxWeight: PRRecord(value: 90.0, weight: 90.0, reps: 5, date: DateTime.now().subtract(const Duration(days: 45))),
+        lastMaxSetVolume: PRRecord(value: 800.0, weight: 80.0, reps: 10, date: DateTime.now().subtract(const Duration(days: 3))),
+        sixMonthMaxSetVolume: PRRecord(value: 900.0, weight: 75.0, reps: 12, date: DateTime.now().subtract(const Duration(days: 60))),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.dark(),
+          home: ChangeNotifierProvider.value(
+            value: provider,
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ExerciseCardWidget(
+                  exercise: ex,
+                  sets: [set1, set2],
+                  prTargets: prTargets,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify PR Targets HUD is rendered and non-collapsible
+      expect(find.byKey(const ValueKey('exercise_pr_targets_hud')), findsOneWidget);
+      expect(find.text('TARGETS & RECORDS'), findsOneWidget);
+      expect(find.text('MAX WEIGHT'), findsOneWidget);
+      expect(find.text('BEST SET VOL'), findsOneWidget);
+
+      // Verify Total Reps chip counts ALL reps (10 + 6 = 16)
+      expect(find.text('Total Reps: 16'), findsOneWidget);
+    });
   });
 }
 

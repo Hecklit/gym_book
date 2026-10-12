@@ -32,6 +32,79 @@ class ExerciseWorkoutStats {
   });
 }
 
+/// Represents a personal record with value, weight, reps, and the date it was achieved.
+class PRRecord {
+  final double value; // either max weight (kg) or max set volume (kg)
+  final double weight;
+  final int reps;
+  final DateTime date;
+
+  const PRRecord({
+    required this.value,
+    required this.weight,
+    required this.reps,
+    required this.date,
+  });
+
+  /// Formats the elapsed age relative to [referenceDate] (defaults to DateTime.now())
+  /// e.g. "Today", "Yesterday", "3d ago", "2w ago", "3mo ago", "1y ago"
+  String formattedAge([DateTime? referenceDate]) {
+    final now = referenceDate ?? DateTime.now();
+    final diff = now.difference(date);
+    final days = diff.inDays;
+
+    if (days <= 0) return 'Today';
+    if (days == 1) return 'Yesterday';
+    if (days < 7) return '${days}d ago';
+    if (days < 30) {
+      final weeks = (days / 7).floor();
+      return '${weeks}w ago';
+    }
+    if (days < 365) {
+      final months = (days / 30).floor();
+      return '${months}mo ago';
+    }
+    final years = (days / 365).floor();
+    return '${years}y ago';
+  }
+}
+
+/// Target records for an exercise during an active workout session.
+class ExercisePRTargets {
+  final String exerciseId;
+  final PRRecord? lastMaxWeight;
+  final PRRecord? sixMonthMaxWeight;
+  final PRRecord? lastMaxSetVolume;
+  final PRRecord? sixMonthMaxSetVolume;
+
+  const ExercisePRTargets({
+    required this.exerciseId,
+    this.lastMaxWeight,
+    this.sixMonthMaxWeight,
+    this.lastMaxSetVolume,
+    this.sixMonthMaxSetVolume,
+  });
+
+  /// Returns true if any targets are available.
+  bool get hasAnyTargets =>
+      lastMaxWeight != null ||
+      sixMonthMaxWeight != null ||
+      lastMaxSetVolume != null ||
+      sixMonthMaxSetVolume != null;
+
+  /// Compares the 6-month records (or last records if 6M not available) to identify
+  /// which record has stood the longest without being broken.
+  /// Returns 'weight' if weight PR is older, 'set_volume' if set volume PR is older, or null.
+  String? get oldestPRMetric {
+    final weightDate = sixMonthMaxWeight?.date ?? lastMaxWeight?.date;
+    final volDate = sixMonthMaxSetVolume?.date ?? lastMaxSetVolume?.date;
+    if (weightDate == null || volDate == null) return null;
+    if (weightDate.isBefore(volDate)) return 'weight';
+    if (volDate.isBefore(weightDate)) return 'set_volume';
+    return null;
+  }
+}
+
 /// Pure domain calculation service for 1RM estimation, exercise progression metrics,
 /// and session statistics. Decoupled from SQLite or platform dependencies for isolated unit testing.
 class ProgressionCalculator {
@@ -210,5 +283,135 @@ class ProgressionCalculator {
     // Sort by most recently performed session
     result.sort((a, b) => b.latestSession.date.compareTo(a.latestSession.date));
     return result;
+  }
+
+  /// Computes [ExercisePRTargets] for an exercise given raw set history rows.
+  /// Expects maps with: 'workout_id', 'start_time', 'weight', 'reps', 'is_warmup'.
+  static ExercisePRTargets computePRTargets(
+    String exerciseId,
+    List<Map<String, dynamic>> rawSets, {
+    DateTime? now,
+  }) {
+    if (rawSets.isEmpty) {
+      return ExercisePRTargets(exerciseId: exerciseId);
+    }
+
+    final referenceNow = now ?? DateTime.now();
+    final sixMonthsCutoff = referenceNow.subtract(const Duration(days: 180));
+
+    // Group sets by workout_id
+    final Map<String, List<Map<String, dynamic>>> byWorkout = {};
+    for (final r in rawSets) {
+      final wId = r['workout_id'] as String?;
+      if (wId != null) {
+        byWorkout.putIfAbsent(wId, () => []).add(r);
+      }
+    }
+
+    // Sort workouts descending by start_time (most recent first)
+    final workoutList = byWorkout.entries.toList();
+    workoutList.sort((a, b) {
+      final tA = a.value.first['start_time'] as int? ?? 0;
+      final tB = b.value.first['start_time'] as int? ?? 0;
+      return tB.compareTo(tA);
+    });
+
+    PRRecord? lastMaxWeight;
+    PRRecord? sixMonthMaxWeight;
+    PRRecord? lastMaxSetVolume;
+    PRRecord? sixMonthMaxSetVolume;
+
+    bool foundLast = false;
+
+    for (final entry in workoutList) {
+      final sets = entry.value;
+      // Filter out warmups
+      final nonWarmupSets = sets.where((s) => (s['is_warmup'] as int? ?? 0) == 0).toList();
+      if (nonWarmupSets.isEmpty) continue;
+
+      final sessionDate = DateTime.fromMillisecondsSinceEpoch(nonWarmupSets.first['start_time'] as int);
+
+      // 1. Session Max Weight
+      double sessionMaxWeight = 0;
+      int sessionMaxWeightReps = 0;
+
+      // 2. Session Max Set Volume
+      double sessionMaxSetVolume = 0;
+      double sessionMaxSetVolumeWeight = 0;
+      int sessionMaxSetVolumeReps = 0;
+
+      for (final s in nonWarmupSets) {
+        final weight = (s['weight'] as num).toDouble();
+        final reps = s['reps'] as int;
+        final setVol = weight * reps;
+
+        if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
+          sessionMaxWeight = weight;
+          sessionMaxWeightReps = reps;
+        }
+
+        if (setVol > sessionMaxSetVolume) {
+          sessionMaxSetVolume = setVol;
+          sessionMaxSetVolumeWeight = weight;
+          sessionMaxSetVolumeReps = reps;
+        }
+      }
+
+      // If this is the most recent completed workout, assign "Last Time" records
+      if (!foundLast) {
+        foundLast = true;
+        if (sessionMaxWeight > 0) {
+          lastMaxWeight = PRRecord(
+            value: sessionMaxWeight,
+            weight: sessionMaxWeight,
+            reps: sessionMaxWeightReps,
+            date: sessionDate,
+          );
+        }
+        if (sessionMaxSetVolume > 0) {
+          lastMaxSetVolume = PRRecord(
+            value: sessionMaxSetVolume,
+            weight: sessionMaxSetVolumeWeight,
+            reps: sessionMaxSetVolumeReps,
+            date: sessionDate,
+          );
+        }
+      }
+
+      // Check if session falls within 6 months
+      if (sessionDate.isAfter(sixMonthsCutoff)) {
+        if (sessionMaxWeight > 0) {
+          if (sixMonthMaxWeight == null ||
+              sessionMaxWeight > sixMonthMaxWeight.value ||
+              (sessionMaxWeight == sixMonthMaxWeight.value && sessionMaxWeightReps > sixMonthMaxWeight.reps)) {
+            sixMonthMaxWeight = PRRecord(
+              value: sessionMaxWeight,
+              weight: sessionMaxWeight,
+              reps: sessionMaxWeightReps,
+              date: sessionDate,
+            );
+          }
+        }
+
+        if (sessionMaxSetVolume > 0) {
+          if (sixMonthMaxSetVolume == null || sessionMaxSetVolume > sixMonthMaxSetVolume.value) {
+            sixMonthMaxSetVolume = PRRecord(
+              value: sessionMaxSetVolume,
+              weight: sessionMaxSetVolumeWeight,
+              reps: sessionMaxSetVolumeReps,
+              date: sessionDate,
+            );
+          }
+        }
+      }
+    }
+
+    return ExercisePRTargets(
+      exerciseId: exerciseId,
+      lastMaxWeight: lastMaxWeight,
+      sixMonthMaxWeight: sixMonthMaxWeight,
+      lastMaxSetVolume: lastMaxSetVolume,
+      sixMonthMaxSetVolume: sixMonthMaxSetVolume,
+    );
   }
 }
