@@ -217,33 +217,6 @@ class ExerciseCardWidget extends StatelessWidget {
             ),
 
 
-            // Previous Workout Summary (if available)
-            if (previousSets != null && previousSets!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.history, size: 14, color: AppTheme.textMuted),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Last: ${previousSets!.map((s) => '${s.weight % 1 == 0 ? s.weight.toInt() : s.weight}x${s.reps}${s.note != null ? " (${s.note})" : ""}').join(', ')}',
-                        style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
 
             const SizedBox(height: 12),
 

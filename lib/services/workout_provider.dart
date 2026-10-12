@@ -411,19 +411,37 @@ class WorkoutProvider extends ChangeNotifier {
       );
       _prTargetsCache[exercise.id] = prTargets;
 
-      // Add default first set
-      double defaultWeight = 20.0;
-      int defaultReps = 10;
       if (prevSets.isNotEmpty) {
-        defaultWeight = prevSets.first.weight;
-        defaultReps = prevSets.first.reps;
+        // Pre-populate with all sets and reps from the last session (uncompleted)
+        final List<WorkoutSet> setsToAdd = [];
+        final now = DateTime.now();
+        int order = 1;
+        for (final prevSet in prevSets) {
+          setsToAdd.add(WorkoutSet(
+            id: _uuid.v4(),
+            workoutId: _activeWorkout!.id,
+            exerciseId: exercise.id,
+            setOrder: order++,
+            weight: prevSet.weight,
+            reps: prevSet.reps,
+            isWarmup: prevSet.isWarmup,
+            isCompleted: false,
+            note: prevSet.note,
+            rpe: prevSet.rpe,
+            createdAt: now,
+          ));
+        }
+        final updatedSets = List<WorkoutSet>.from(_activeWorkout!.sets)..addAll(setsToAdd);
+        _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+      } else {
+        // Fallback for brand-new exercise never performed before
+        addSetToActiveWorkout(
+          exercise.id,
+          weight: 20.0,
+          reps: 10,
+          isCompleted: false,
+        );
       }
-      addSetToActiveWorkout(
-        exercise.id,
-        weight: defaultWeight,
-        reps: defaultReps,
-        isCompleted: false,
-      );
       notifyListeners();
     }
   }

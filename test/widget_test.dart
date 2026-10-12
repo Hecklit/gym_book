@@ -1256,6 +1256,48 @@ void main() {
       // Verify Total Reps chip counts ALL reps (10 + 6 = 16)
       expect(find.text('Total Reps: 16'), findsOneWidget);
     });
+
+    test('addExerciseToActiveWorkout pre-populates all sets and reps from previous session', () async {
+      final provider = WorkoutProvider();
+      await provider.init();
+
+      final ex = await provider.addExercise('Incline DB Press ${DateTime.now().microsecondsSinceEpoch}');
+
+      // 1. Log a previous workout with 3 distinct sets
+      await provider.startWorkout(title: 'Chest Day');
+      await provider.addExerciseToActiveWorkout(ex);
+      final firstSet = provider.activeWorkout!.sets.firstWhere((s) => s.exerciseId == ex.id);
+      provider.updateSet(firstSet.id, weight: 30.0, reps: 12, isCompleted: true);
+
+      // Add set 2 & 3
+      provider.addSetToActiveWorkout(ex.id, weight: 32.5, reps: 10, isCompleted: true);
+      provider.addSetToActiveWorkout(ex.id, weight: 35.0, reps: 8, isCompleted: true, note: 'Drop set');
+
+      await provider.finishWorkout();
+
+      // 2. Start a NEW workout and add the exercise
+      await provider.startWorkout(title: 'New Workout');
+      await provider.addExerciseToActiveWorkout(ex);
+
+      final newSets = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+
+      // Should have all 3 sets pre-populated!
+      expect(newSets.length, 3);
+      expect(newSets[0].weight, 30.0);
+      expect(newSets[0].reps, 12);
+      expect(newSets[0].isCompleted, isFalse);
+
+      expect(newSets[1].weight, 32.5);
+      expect(newSets[1].reps, 10);
+      expect(newSets[1].isCompleted, isFalse);
+
+      expect(newSets[2].weight, 35.0);
+      expect(newSets[2].reps, 8);
+      expect(newSets[2].note, 'Drop set');
+      expect(newSets[2].isCompleted, isFalse);
+
+      provider.cancelWorkout();
+    });
   });
 }
 

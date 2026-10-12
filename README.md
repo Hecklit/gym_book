@@ -20,6 +20,7 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 ### 🔁 Progressive Overload (Repeat Past Workouts)
 - **1-Tap Repeat**: Start new workout sessions directly from past workouts on the Home feed, History screen, or Workout Detail readout.
 - **Smart Carryover**: Automatically pre-fills previous exercises, target weights, reps, and machine seat/pin settings with uncompleted checkmarks for progressive overload benchmarking.
+- **Mid-Workout Exercise Swap Carryover**: Adding or swapping an exercise during an active workout automatically pulls in all historical sets, weights, reps, warmup flags, and notes from the last time that exercise was performed.
 - **Safe Navigation**: Guarded navigation helper alerts the user before overwriting an active workout session.
 
 ### 📊 Interactive Progression & Analytics

@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Stale record indicator (`oldestPRMetric`): highlights which 6-month benchmark has stood the longest without being broken.
 - **Live Total Reps Counter**:
   - Compact counter badge (`Total Reps: N`) in the summary container header counting all reps (both planned and completed) for session-level volume management.
+- **Mid-Workout Exercise Switch Pre-Population**:
+  - Automatically clones all sets, weights, reps, warmup flags, and notes from the exercise's most recent previous session when adding an exercise mid-workout (e.g. swapping for an occupied machine), pre-populated with uncompleted checkmarks (`isCompleted: false`) ready for training.
+- **Streamlined Exercise Card Layout**:
+  - Removed the redundant `"Last: ..."` text summary banner at the top of exercise cards, recovering vertical screen space since historical sets are cloned directly into the table and compared in the bottom progression table.
 - **Domain Progression & Target Calculations**:
   - Added unified 3-metric tracking (`PRRecord`, `ExercisePRTargets`, `ProgressionCalculator.computePRTargets`) including session volume, max weight, and max set volume.
   - Added automated unit and widget tests for relative age formatting, record calculation, and comparison table rendering.
