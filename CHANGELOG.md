@@ -5,6 +5,18 @@ All notable changes to GymBook will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.16] - 2026-10-12
+### Added
+- **Accidental Deletion Prevention & Deep Swipe Threshold**:
+  - Increased `Dismissible` swipe trigger threshold on active workout set rows to **65%** (`dismissThresholds: {DismissDirection.endToStart: 0.65}`), preventing diagonal thumb scrolls from accidentally triggering set deletion.
+  - Enhanced delete background reveal with rounded container and clear `DELETE` badge.
+- **Floating Undo Banner with Haptic Feedback**:
+  - Displays a 4-second floating SnackBar notification (`Set N deleted  [UNDO]`) upon set deletion.
+  - Tapping `[UNDO]` completely restores the set with all its weights, reps, checkmark state (`isCompleted`), warmup flags (`isWarmup`), and notes at its exact original position.
+  - Triggers a tactile haptic buzz (`HapticFeedback.mediumImpact()`) on swipe deletion.
+- **Sequential Set Order Normalization**:
+  - `WorkoutProvider.deleteSet` and `WorkoutProvider.restoreSet` automatically normalize 1-based `setOrder` across sets for each exercise, keeping ordering clean and predictable.
+
 ---
 
 ## [1.0.15] - 2026-10-12

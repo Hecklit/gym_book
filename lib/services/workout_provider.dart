@@ -532,7 +532,39 @@ class WorkoutProvider extends ChangeNotifier {
   void deleteSet(String setId) {
     if (_activeWorkout == null) return;
     final updatedSets = _activeWorkout!.sets.where((s) => s.id != setId).toList();
-    _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+
+    // Re-index setOrder sequentially per exercise (1, 2, 3...)
+    final exerciseOrders = <String, int>{};
+    final reorderedSets = updatedSets.map((s) {
+      final nextOrder = (exerciseOrders[s.exerciseId] ?? 0) + 1;
+      exerciseOrders[s.exerciseId] = nextOrder;
+      return s.copyWith(setOrder: nextOrder);
+    }).toList();
+
+    _activeWorkout = _activeWorkout!.copyWith(sets: reorderedSets);
+    notifyListeners();
+  }
+
+  void restoreSet(WorkoutSet set, {int? atIndex}) {
+    if (_activeWorkout == null) return;
+    final updatedSets = List<WorkoutSet>.from(_activeWorkout!.sets);
+    if (updatedSets.any((s) => s.id == set.id)) return;
+
+    if (atIndex != null && atIndex >= 0 && atIndex <= updatedSets.length) {
+      updatedSets.insert(atIndex, set);
+    } else {
+      updatedSets.add(set);
+    }
+
+    // Re-index setOrder sequentially per exercise (1, 2, 3...)
+    final exerciseOrders = <String, int>{};
+    final reorderedSets = updatedSets.map((s) {
+      final nextOrder = (exerciseOrders[s.exerciseId] ?? 0) + 1;
+      exerciseOrders[s.exerciseId] = nextOrder;
+      return s.copyWith(setOrder: nextOrder);
+    }).toList();
+
+    _activeWorkout = _activeWorkout!.copyWith(sets: reorderedSets);
     notifyListeners();
   }
 

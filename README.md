@@ -14,6 +14,7 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **Warmup & Rich Notes**: Toggle warmup sets (`W`) and tag sets with quick notes via the note dialog (`"Drop set"`, `"To failure"`, `"PR!"`, `"Warmup"`, `"Slow tempo"`, `"Assisted"`, or custom text).
 - **Auto Rest Timer & Beep Alert**: Configurable countdown timer with synthesized 3-pulse audio alert tone (1000Hz / 1400Hz PCM WAV), vibration toggle, quick add buttons (`+15s`, `+30s`), and presets (15s, 30s, 45s, 60s, 90s, 2m, 3m, 5m).
 - **Drag-and-Drop Set Reordering**: Reorder sets within an exercise on the fly using intuitive drag handles (`⠿`).
+- **🛡️ Accidental Deletion Protection & Instant Undo**: Deep 65% swipe resistance prevents accidental set deletion while scrolling vertically, paired with tactile haptic feedback and a 4-second floating SnackBar with instant 1-tap **UNDO** restoration.
 - **📊 Unified Workout Progression & Comparison**: Structured 4-column summary table on each exercise card comparing **Volume**, **Max Weight**, and **Max Vol/Set** against **Previous** (with delta badge) and **6-Month Max** (with relative age stamps like `Today`, `Yesterday`, `3d ago`, `2w ago`, `3mo ago`), turning green strictly when previous or 6-month benchmarks are exceeded.
 - **🔢 Live Total Reps Counter**: Real-time counter badge (`Total Reps: N`) in the summary container header counting all planned and completed reps to gauge training volume across strength and hypertrophy regimes.
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../domain/progression_calculator.dart';
 import '../models/exercise.dart';
@@ -268,7 +269,7 @@ class ExerciseCardWidget extends StatelessWidget {
                     initialNote: set.note,
                     onSave: (note) => provider.updateSet(set.id, note: note),
                   ),
-                  onDelete: () => provider.deleteSet(set.id),
+                  onDelete: () => _handleDeleteSet(context, provider, set, index),
                 );
               },
             ),
@@ -596,6 +597,29 @@ class ExerciseCardWidget extends StatelessWidget {
     }
     return value.toStringAsFixed(1);
   }
+
+  void _handleDeleteSet(BuildContext context, WorkoutProvider provider, WorkoutSet set, int setIndex) {
+    final originalIndex = provider.activeWorkout?.sets.indexOf(set) ?? -1;
+    provider.deleteSet(set.id);
+    HapticFeedback.mediumImpact();
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Set ${setIndex + 1} deleted'),
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'UNDO',
+          textColor: AppTheme.accentGreen,
+          onPressed: () {
+            provider.restoreSet(set, atIndex: originalIndex >= 0 ? originalIndex : null);
+          },
+        ),
+      ),
+    );
+  }
 }
 
 class _SetRow extends StatelessWidget {
@@ -624,14 +648,35 @@ class _SetRow extends StatelessWidget {
     final isCompleted = set.isCompleted;
 
     return Dismissible(
-      key: Key(set.id),
+      key: Key('dismissible_${set.id}'),
       direction: isReadOnly ? DismissDirection.none : DismissDirection.endToStart,
+      dismissThresholds: const {
+        DismissDirection.endToStart: 0.65,
+      },
       onDismissed: isReadOnly ? null : (_) => onDelete(),
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 16),
-        color: Colors.redAccent.withValues(alpha: 0.3),
-        child: const Icon(Icons.delete, color: Colors.redAccent, size: 20),
+        decoration: BoxDecoration(
+          color: Colors.redAccent.withValues(alpha: 0.3),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              'DELETE',
+              style: TextStyle(
+                color: Colors.redAccent,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
+            SizedBox(width: 8),
+            Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
+          ],
+        ),
       ),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 2),

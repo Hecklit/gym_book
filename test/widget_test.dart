@@ -1298,6 +1298,108 @@ void main() {
 
       provider.cancelWorkout();
     });
+
+    test('deleteSet re-indexes setOrder and restoreSet recovers set with all properties intact', () async {
+      final provider = WorkoutProvider();
+      await provider.startWorkout(title: 'Undo Test');
+
+      final ex = Exercise(id: 'ex-undo', name: 'Overhead Press', createdAt: DateTime.now());
+      await provider.addExerciseToActiveWorkout(ex);
+      provider.addSetToActiveWorkout(ex.id, weight: 45.0, reps: 8, isWarmup: true, note: 'Warmup set');
+      provider.addSetToActiveWorkout(ex.id, weight: 50.0, reps: 6, isCompleted: true, note: 'Top set');
+
+      final sets = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+      expect(sets.length, 3);
+      final set2 = sets[1];
+      expect(set2.weight, 45.0);
+      expect(set2.isWarmup, isTrue);
+      expect(set2.note, 'Warmup set');
+
+      // Delete set 2
+      final originalIndex = provider.activeWorkout!.sets.indexOf(set2);
+      provider.deleteSet(set2.id);
+
+      final setsAfterDelete = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+      expect(setsAfterDelete.length, 2);
+      expect(setsAfterDelete[0].setOrder, 1);
+      expect(setsAfterDelete[1].setOrder, 2);
+      expect(setsAfterDelete[1].weight, 50.0);
+
+      // Restore set 2 at original index
+      provider.restoreSet(set2, atIndex: originalIndex);
+
+      final setsAfterRestore = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+      expect(setsAfterRestore.length, 3);
+      expect(setsAfterRestore[0].setOrder, 1);
+      expect(setsAfterRestore[1].setOrder, 2);
+      expect(setsAfterRestore[1].weight, 45.0);
+      expect(setsAfterRestore[1].isWarmup, isTrue);
+      expect(setsAfterRestore[1].note, 'Warmup set');
+      expect(setsAfterRestore[2].setOrder, 3);
+      expect(setsAfterRestore[2].weight, 50.0);
+
+      provider.cancelWorkout();
+    });
+
+    testWidgets('ExerciseCardWidget swipe-to-delete triggers Undo SnackBar and tapping Undo restores set', (tester) async {
+      final provider = WorkoutProvider();
+      await provider.startWorkout(title: 'Swipe Undo Widget Test');
+
+      final ex = Exercise(id: 'ex-swipe-test', name: 'Barbell Row', createdAt: DateTime.now());
+      await provider.addExerciseToActiveWorkout(ex);
+      provider.addSetToActiveWorkout(ex.id, weight: 60.0, reps: 10);
+      provider.addSetToActiveWorkout(ex.id, weight: 70.0, reps: 8);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider<WorkoutProvider>.value(
+              value: provider,
+              child: Consumer<WorkoutProvider>(
+                builder: (context, prov, _) {
+                  final activeWorkout = prov.activeWorkout!;
+                  final sets = activeWorkout.sets.where((s) => s.exerciseId == ex.id).toList();
+                  return ExerciseCardWidget(
+                    exercise: ex,
+                    sets: sets,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Should display 3 Dismissible sets
+      expect(find.byType(Dismissible), findsNWidgets(3));
+      final setToDelete = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList()[1];
+
+      // Swipe dismiss the second set (drag left from right edge past 65% width)
+      final dismissibleFinder = find.byKey(Key('dismissible_${setToDelete.id}'));
+      final startPoint = tester.getTopRight(dismissibleFinder) + const Offset(-20, 20);
+      await tester.dragFrom(startPoint, const Offset(-700.0, 0.0));
+      await tester.pumpAndSettle();
+
+      // Set should be removed from view and provider
+      expect(provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).length, 2);
+      expect(find.byKey(Key('dismissible_${setToDelete.id}')), findsNothing);
+
+      // SnackBar with UNDO action must be displayed
+      expect(find.text('Set 2 deleted'), findsOneWidget);
+      expect(find.text('UNDO'), findsOneWidget);
+
+      // Tap UNDO
+      await tester.tap(find.text('UNDO'));
+      await tester.pumpAndSettle();
+
+      // Set must be restored!
+      expect(provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).length, 3);
+      expect(find.byKey(Key('dismissible_${setToDelete.id}')), findsOneWidget);
+
+      provider.cancelWorkout();
+    });
   });
 }
 
