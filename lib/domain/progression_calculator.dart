@@ -76,6 +76,8 @@ class ExercisePRTargets {
   final PRRecord? sixMonthMaxWeight;
   final PRRecord? lastMaxSetVolume;
   final PRRecord? sixMonthMaxSetVolume;
+  final PRRecord? lastWorkoutVolume;
+  final PRRecord? sixMonthMaxWorkoutVolume;
 
   const ExercisePRTargets({
     required this.exerciseId,
@@ -83,6 +85,8 @@ class ExercisePRTargets {
     this.sixMonthMaxWeight,
     this.lastMaxSetVolume,
     this.sixMonthMaxSetVolume,
+    this.lastWorkoutVolume,
+    this.sixMonthMaxWorkoutVolume,
   });
 
   /// Returns true if any targets are available.
@@ -90,18 +94,38 @@ class ExercisePRTargets {
       lastMaxWeight != null ||
       sixMonthMaxWeight != null ||
       lastMaxSetVolume != null ||
-      sixMonthMaxSetVolume != null;
+      sixMonthMaxSetVolume != null ||
+      lastWorkoutVolume != null ||
+      sixMonthMaxWorkoutVolume != null;
 
-  /// Compares the 6-month records (or last records if 6M not available) to identify
-  /// which record has stood the longest without being broken.
-  /// Returns 'weight' if weight PR is older, 'set_volume' if set volume PR is older, or null.
+  /// Compares the 6-month records (or last records if 6M not available) across all 3 metrics
+  /// to identify which record has stood the longest without being broken.
+  /// Returns 'weight', 'set_volume', 'volume', or null.
   String? get oldestPRMetric {
     final weightDate = sixMonthMaxWeight?.date ?? lastMaxWeight?.date;
-    final volDate = sixMonthMaxSetVolume?.date ?? lastMaxSetVolume?.date;
-    if (weightDate == null || volDate == null) return null;
-    if (weightDate.isBefore(volDate)) return 'weight';
-    if (volDate.isBefore(weightDate)) return 'set_volume';
-    return null;
+    final setVolDate = sixMonthMaxSetVolume?.date ?? lastMaxSetVolume?.date;
+    final volDate = sixMonthMaxWorkoutVolume?.date ?? lastWorkoutVolume?.date;
+
+    DateTime? oldestDate;
+    String? oldestMetric;
+
+    if (weightDate != null) {
+      oldestDate = weightDate;
+      oldestMetric = 'weight';
+    }
+    if (setVolDate != null) {
+      if (oldestDate == null || setVolDate.isBefore(oldestDate)) {
+        oldestDate = setVolDate;
+        oldestMetric = 'set_volume';
+      }
+    }
+    if (volDate != null) {
+      if (oldestDate == null || volDate.isBefore(oldestDate)) {
+        oldestDate = volDate;
+        oldestMetric = 'volume';
+      }
+    }
+    return oldestMetric;
   }
 }
 
@@ -320,6 +344,8 @@ class ProgressionCalculator {
     PRRecord? sixMonthMaxWeight;
     PRRecord? lastMaxSetVolume;
     PRRecord? sixMonthMaxSetVolume;
+    PRRecord? lastWorkoutVolume;
+    PRRecord? sixMonthMaxWorkoutVolume;
 
     bool foundLast = false;
 
@@ -340,10 +366,14 @@ class ProgressionCalculator {
       double sessionMaxSetVolumeWeight = 0;
       int sessionMaxSetVolumeReps = 0;
 
+      // 3. Session Total Volume
+      double sessionTotalVolume = 0;
+
       for (final s in nonWarmupSets) {
         final weight = (s['weight'] as num).toDouble();
         final reps = s['reps'] as int;
         final setVol = weight * reps;
+        sessionTotalVolume += setVol;
 
         if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
           sessionMaxWeight = weight;
@@ -376,6 +406,14 @@ class ProgressionCalculator {
             date: sessionDate,
           );
         }
+        if (sessionTotalVolume > 0) {
+          lastWorkoutVolume = PRRecord(
+            value: sessionTotalVolume,
+            weight: 0,
+            reps: 0,
+            date: sessionDate,
+          );
+        }
       }
 
       // Check if session falls within 6 months
@@ -403,6 +441,17 @@ class ProgressionCalculator {
             );
           }
         }
+
+        if (sessionTotalVolume > 0) {
+          if (sixMonthMaxWorkoutVolume == null || sessionTotalVolume > sixMonthMaxWorkoutVolume.value) {
+            sixMonthMaxWorkoutVolume = PRRecord(
+              value: sessionTotalVolume,
+              weight: 0,
+              reps: 0,
+              date: sessionDate,
+            );
+          }
+        }
       }
     }
 
@@ -412,6 +461,8 @@ class ProgressionCalculator {
       sixMonthMaxWeight: sixMonthMaxWeight,
       lastMaxSetVolume: lastMaxSetVolume,
       sixMonthMaxSetVolume: sixMonthMaxSetVolume,
+      lastWorkoutVolume: lastWorkoutVolume,
+      sixMonthMaxWorkoutVolume: sixMonthMaxWorkoutVolume,
     );
   }
 }

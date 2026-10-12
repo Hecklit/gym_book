@@ -9,17 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.0.15] - 2026-10-12
 ### Added
-- **In-Workout PR Targets & 6-Month Records HUD**:
-  - Displays a persistent, non-collapsible target HUD on exercise cards during active workouts.
-  - Shows **Max Weight** and **Best Set Volume** (`weight * reps`) benchmarks.
-  - Compares against both *Last Time* performance and the lifter's *6-Month PR* with relative age indicators (`Today`, `Yesterday`, `3d ago`, `2w ago`, `3mo ago`).
-  - Stale PR indicator (`oldestPRMetric`) highlights which record has stood the longest without being broken to help choose progression focus.
-  - Highlights real-time PR breakthroughs during the session with glowing badges.
+- **Unified In-Workout Progression & Comparison Table**:
+  - Expanded the summary container at the bottom of each exercise card into a clean, 4-column comparison table covering **Volume**, **Max Weight**, and **Max Vol/Set**.
+  - Displays **Current**, **Previous** (with delta badge), and **6-Month Max** (with relative age stamps: `Today`, `Yesterday`, `3d ago`, `2w ago`, `3mo ago`).
+  - Strict progression coloring: current metrics and delta badges turn green strictly when current performance exceeds previous or 6-month records (no false positives when equal).
+  - Stale record indicator (`oldestPRMetric`): highlights which 6-month benchmark has stood the longest without being broken.
 - **Live Total Reps Counter**:
-  - Live total reps counter badge (`Total Reps: N`) in the volume footer counting all reps (both completed and planned) for seamless workout planning across hypertrophy and strength regimes.
+  - Compact counter badge (`Total Reps: N`) in the summary container header counting all reps (both planned and completed) for session-level volume management.
 - **Domain Progression & Target Calculations**:
-  - Added `PRRecord`, `ExercisePRTargets`, and `ProgressionCalculator.computePRTargets` in the domain layer.
-  - Added unit and widget tests for formatted PR age, record calculation, stale PR detection, and live rep counting.
+  - Added unified 3-metric tracking (`PRRecord`, `ExercisePRTargets`, `ProgressionCalculator.computePRTargets`) including session volume, max weight, and max set volume.
+  - Added automated unit and widget tests for relative age formatting, record calculation, and comparison table rendering.
 
 ---
 

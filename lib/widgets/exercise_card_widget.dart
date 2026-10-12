@@ -34,11 +34,19 @@ class ExerciseCardWidget extends StatelessWidget {
     final currentVolume = sets.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps));
     final previousVolume = previousSets != null && previousSets!.isNotEmpty
         ? previousSets!.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps))
-        : null;
+        : activeTargets?.lastWorkoutVolume?.value;
 
     final totalReps = sets.fold<int>(0, (sum, s) => sum + s.reps);
+
     final currentMaxWeight = sets.fold<double>(0.0, (maxW, s) => s.weight > maxW ? s.weight : maxW);
+    final previousMaxWeight = previousSets != null && previousSets!.isNotEmpty
+        ? previousSets!.fold<double>(0.0, (maxW, s) => s.weight > maxW ? s.weight : maxW)
+        : activeTargets?.lastMaxWeight?.value;
+
     final currentMaxSetVol = sets.fold<double>(0.0, (maxV, s) => (s.weight * s.reps) > maxV ? (s.weight * s.reps) : maxV);
+    final previousMaxSetVol = previousSets != null && previousSets!.isNotEmpty
+        ? previousSets!.fold<double>(0.0, (maxV, s) => (s.weight * s.reps) > maxV ? (s.weight * s.reps) : maxV)
+        : activeTargets?.lastMaxSetVolume?.value;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
@@ -208,13 +216,6 @@ class ExerciseCardWidget extends StatelessWidget {
               ],
             ),
 
-            // In-Workout PR Targets & Records HUD (Always Expanded)
-            _buildTargetsHUD(
-              prTargets: activeTargets,
-              currentMaxWeight: currentMaxWeight,
-              currentMaxSetVol: currentMaxSetVol,
-              unit: unit,
-            ),
 
             // Previous Workout Summary (if available)
             if (previousSets != null && previousSets!.isNotEmpty) ...[
@@ -326,8 +327,9 @@ class ExerciseCardWidget extends StatelessWidget {
 
             const SizedBox(height: 8),
 
-            // Exercise Volume Footer (Always 2 Lines)
+            // Exercise Performance & Progression Summary Container
             Container(
+              key: const ValueKey('exercise_performance_summary_container'),
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
@@ -337,23 +339,24 @@ class ExerciseCardWidget extends StatelessWidget {
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Line 1: Current Volume & Total Reps
+                  // Title row with Total Reps
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                      const Row(
                         children: [
-                          const Icon(Icons.fitness_center, size: 13, color: AppTheme.textMuted),
-                          const SizedBox(width: 5),
-                          const Text(
-                            'Current Vol: ',
-                            style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
-                          ),
+                          Icon(Icons.fitness_center, size: 13, color: AppTheme.textMuted),
+                          SizedBox(width: 5),
                           Text(
-                            '${_formatVolume(currentVolume)} $unit',
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                            'Workout Progression',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textSecondary,
+                              letterSpacing: 0.3,
+                            ),
                           ),
                         ],
                       ),
@@ -383,33 +386,78 @@ class ExerciseCardWidget extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 5),
-                  // Line 2: Previous Volume & Progression
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  const SizedBox(height: 8),
+
+                  // Column Headers
+                  const Row(
                     children: [
-                      const Text(
-                        'Previous Volume',
-                        style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
-                      ),
-                      if (previousVolume != null && previousVolume > 0)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '${_formatVolume(previousVolume)} $unit',
-                              style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
-                            ),
-                            const SizedBox(width: 6),
-                            _buildVolumeDeltaBadge(currentVolume, previousVolume),
-                          ],
-                        )
-                      else
-                        const Text(
-                          '—',
-                          style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                      Expanded(
+                        flex: 8,
+                        child: Text(
+                          'METRIC',
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
                         ),
+                      ),
+                      Expanded(
+                        flex: 8,
+                        child: Text(
+                          'CURRENT',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 10,
+                        child: Text(
+                          'PREVIOUS',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 10,
+                        child: Text(
+                          '6M MAX',
+                          textAlign: TextAlign.right,
+                          style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: AppTheme.textMuted),
+                        ),
+                      ),
                     ],
+                  ),
+                  const SizedBox(height: 4),
+                  Divider(height: 1, color: AppTheme.cardBorder.withValues(alpha: 0.5)),
+                  const SizedBox(height: 6),
+
+                  // 1. Volume Row
+                  _buildMetricComparisonRow(
+                    metricName: 'Volume',
+                    current: currentVolume,
+                    prev: previousVolume,
+                    sixMRecord: activeTargets?.sixMonthMaxWorkoutVolume,
+                    unit: unit,
+                    isOldestPR: activeTargets?.oldestPRMetric == 'volume',
+                  ),
+                  const SizedBox(height: 6),
+
+                  // 2. Max Weight Row
+                  _buildMetricComparisonRow(
+                    metricName: 'Max Weight',
+                    current: currentMaxWeight,
+                    prev: previousMaxWeight,
+                    sixMRecord: activeTargets?.sixMonthMaxWeight,
+                    unit: unit,
+                    isOldestPR: activeTargets?.oldestPRMetric == 'weight',
+                  ),
+                  const SizedBox(height: 6),
+
+                  // 3. Max Volume per Set Row
+                  _buildMetricComparisonRow(
+                    metricName: 'Max Vol/Set',
+                    current: currentMaxSetVol,
+                    prev: previousMaxSetVol,
+                    sixMRecord: activeTargets?.sixMonthMaxSetVolume,
+                    unit: unit,
+                    isOldestPR: activeTargets?.oldestPRMetric == 'set_volume',
                   ),
                 ],
               ),
@@ -420,221 +468,128 @@ class ExerciseCardWidget extends StatelessWidget {
     );
   }
 
-  static Widget _buildTargetsHUD({
-    required ExercisePRTargets? prTargets,
-    required double currentMaxWeight,
-    required double currentMaxSetVol,
+  static Widget _buildMetricComparisonRow({
+    required String metricName,
+    required double current,
+    required double? prev,
+    required PRRecord? sixMRecord,
     required String unit,
+    bool isOldestPR = false,
   }) {
-    final lastWeight = prTargets?.lastMaxWeight;
-    final sixMWeight = prTargets?.sixMonthMaxWeight;
-    final lastSetVol = prTargets?.lastMaxSetVolume;
-    final sixMSetVol = prTargets?.sixMonthMaxSetVolume;
+    final isHigherThanPrev = prev != null && prev > 0 && current > prev;
+    final isHigherThan6M = sixMRecord != null && sixMRecord.value > 0 && current > sixMRecord.value;
 
-    final isNewWeightPR = currentMaxWeight > 0 &&
-        ((sixMWeight != null && currentMaxWeight >= sixMWeight.value) ||
-            (lastWeight != null && currentMaxWeight > lastWeight.value));
+    // Green color strictly when current is higher than previous or 6-month max
+    final isGreen = isHigherThanPrev || isHigherThan6M;
+    final currentColor = isGreen ? AppTheme.accentGreen : AppTheme.textPrimary;
 
-    final isNewSetVolPR = currentMaxSetVol > 0 &&
-        ((sixMSetVol != null && currentMaxSetVol >= sixMSetVol.value) ||
-            (lastSetVol != null && currentMaxSetVol > lastSetVol.value));
-
-    final oldestMetric = prTargets?.oldestPRMetric;
-
-    return Container(
-      key: const ValueKey('exercise_pr_targets_hud'),
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceBg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.cardBorder.withValues(alpha: 0.7)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.track_changes, size: 13, color: AppTheme.accentOrange),
-                  SizedBox(width: 5),
-                  Text(
-                    'TARGETS & RECORDS',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                      color: AppTheme.accentOrange,
-                    ),
-                  ),
-                ],
-              ),
-              if (oldestMetric != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardBg,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppTheme.accentOrange.withValues(alpha: 0.3), width: 0.7),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.history, size: 10, color: AppTheme.accentOrange),
-                      const SizedBox(width: 3),
-                      Text(
-                        oldestMetric == 'weight'
-                            ? 'Weight PR older (${sixMWeight?.formattedAge() ?? lastWeight?.formattedAge() ?? ""})'
-                            : 'Set Vol PR older (${sixMSetVol?.formattedAge() ?? lastSetVol?.formattedAge() ?? ""})',
-                        style: const TextStyle(fontSize: 9.5, color: AppTheme.accentOrange, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Column 1: METRIC
+        Expanded(
+          flex: 8,
+          child: Text(
+            metricName,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textSecondary,
+            ),
           ),
-          const SizedBox(height: 6),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Column 1: Max Weight
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardBg.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: isNewWeightPR
-                          ? AppTheme.accentGreen.withValues(alpha: 0.6)
-                          : AppTheme.cardBorder.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'MAX WEIGHT',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.accentGreen),
-                          ),
-                          if (isNewWeightPR)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: AppTheme.accentGreen.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: const Text('PR!', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: AppTheme.accentGreen)),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        lastWeight != null
-                            ? 'Last: ${_formatWeight(lastWeight.weight)} $unit (${lastWeight.reps}r)'
-                            : 'Last: —',
-                        style: const TextStyle(fontSize: 11, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        sixMWeight != null
-                            ? '6M: ${_formatWeight(sixMWeight.weight)} $unit • ${sixMWeight.formattedAge()}'
-                            : '6M: —',
-                        style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Column 2: Max Set Volume
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardBg.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: isNewSetVolPR
-                          ? AppTheme.accentOrange.withValues(alpha: 0.6)
-                          : AppTheme.cardBorder.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'BEST SET VOL',
-                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppTheme.accentOrange),
-                          ),
-                          if (isNewSetVolPR)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: AppTheme.accentOrange.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: const Text('PR!', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: AppTheme.accentOrange)),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        lastSetVol != null
-                            ? 'Last: ${_formatVolume(lastSetVol.value)} $unit'
-                            : 'Last: —',
-                        style: const TextStyle(fontSize: 11, color: AppTheme.textPrimary, fontWeight: FontWeight.w500),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        sixMSetVol != null
-                            ? '6M: ${_formatVolume(sixMSetVol.value)} $unit • ${sixMSetVol.formattedAge()}'
-                            : '6M: —',
-                        style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+        ),
+
+        // Column 2: CURRENT
+        Expanded(
+          flex: 8,
+          child: Text(
+            current > 0 ? '${_formatValue(current)} $unit' : '—',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.bold,
+              color: currentColor,
+            ),
           ),
-        ],
-      ),
+        ),
+
+        // Column 3: PREVIOUS (with delta)
+        Expanded(
+          flex: 10,
+          child: prev != null && prev > 0
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${_formatValue(prev)} $unit',
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textSecondary,
+                      ),
+                    ),
+                    if (current > 0) ...[
+                      const SizedBox(height: 1),
+                      _buildDeltaBadge(current, prev),
+                    ],
+                  ],
+                )
+              : const Text(
+                  '—',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                ),
+        ),
+
+        // Column 4: 6M MAX (with age and oldest indicator)
+        Expanded(
+          flex: 10,
+          child: sixMRecord != null && sixMRecord.value > 0
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${_formatValue(sixMRecord.value)} $unit',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: isHigherThan6M ? FontWeight.bold : FontWeight.normal,
+                        color: isHigherThan6M ? AppTheme.accentGreen : AppTheme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isOldestPR) ...[
+                          const Icon(Icons.history, size: 9, color: AppTheme.accentOrange),
+                          const SizedBox(width: 2),
+                        ],
+                        Text(
+                          sixMRecord.formattedAge(),
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: isOldestPR ? FontWeight.bold : FontWeight.normal,
+                            color: isOldestPR ? AppTheme.accentOrange : AppTheme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              : const Text(
+                  '—',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                ),
+        ),
+      ],
     );
   }
 
-  static String _formatWeight(double weight) {
-    if (weight % 1 == 0) {
-      return weight.toInt().toString();
-    }
-    return weight.toStringAsFixed(1);
-  }
-
-  static String _formatVolume(double volume) {
-    if (volume % 1 == 0) {
-      return volume.toInt().toString();
-    }
-    return volume.toStringAsFixed(1);
-  }
-
-  static Widget _buildVolumeDeltaBadge(double current, double prev) {
+  static Widget _buildDeltaBadge(double current, double prev) {
     final delta = current - prev;
     final percent = prev > 0 ? (delta / prev) * 100 : 0.0;
     final isPositive = delta > 0;
@@ -649,17 +604,24 @@ class ExerciseCardWidget extends StatelessWidget {
     final text = '$sign$deltaStr ($sign${percent.toStringAsFixed(1)}%)';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.withValues(alpha: 0.4), width: 0.8),
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 0.6),
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+        style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: color),
       ),
     );
+  }
+
+  static String _formatValue(double value) {
+    if (value % 1 == 0) {
+      return value.toInt().toString();
+    }
+    return value.toStringAsFixed(1);
   }
 }
 

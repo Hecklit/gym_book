@@ -1201,13 +1201,13 @@ void main() {
       expect(volumeStale.oldestPRMetric, 'set_volume');
     });
 
-    testWidgets('ExerciseCardWidget displays non-collapsible PR targets HUD and counts all reps', (WidgetTester tester) async {
+    testWidgets('ExerciseCardWidget displays unified 3-metric progression summary and counts all reps', (WidgetTester tester) async {
       final provider = WorkoutProvider();
       await provider.init();
 
       final ex = Exercise(id: 'ex_pr', name: 'Bench Press', category: 'Chest', createdAt: DateTime.now());
 
-      // 2 sets: 1 completed (10 reps), 1 uncompleted (6 reps) -> Total Reps = 16
+      // 2 sets: 1 completed (10 reps, 80kg = 800 volume), 1 uncompleted (6 reps, 85kg = 510 volume) -> Total Reps = 16, Total Vol = 1310
       final set1 = WorkoutSet(id: 's1', workoutId: 'w1', exerciseId: ex.id, setOrder: 1, weight: 80.0, reps: 10, isCompleted: true, createdAt: DateTime.now());
       final set2 = WorkoutSet(id: 's2', workoutId: 'w1', exerciseId: ex.id, setOrder: 2, weight: 85.0, reps: 6, isCompleted: false, createdAt: DateTime.now());
 
@@ -1217,6 +1217,8 @@ void main() {
         sixMonthMaxWeight: PRRecord(value: 90.0, weight: 90.0, reps: 5, date: DateTime.now().subtract(const Duration(days: 45))),
         lastMaxSetVolume: PRRecord(value: 800.0, weight: 80.0, reps: 10, date: DateTime.now().subtract(const Duration(days: 3))),
         sixMonthMaxSetVolume: PRRecord(value: 900.0, weight: 75.0, reps: 12, date: DateTime.now().subtract(const Duration(days: 60))),
+        lastWorkoutVolume: PRRecord(value: 1200.0, weight: 0, reps: 0, date: DateTime.now().subtract(const Duration(days: 3))),
+        sixMonthMaxWorkoutVolume: PRRecord(value: 1500.0, weight: 0, reps: 0, date: DateTime.now().subtract(const Duration(days: 60))),
       );
 
       await tester.pumpWidget(
@@ -1238,11 +1240,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify PR Targets HUD is rendered and non-collapsible
-      expect(find.byKey(const ValueKey('exercise_pr_targets_hud')), findsOneWidget);
-      expect(find.text('TARGETS & RECORDS'), findsOneWidget);
-      expect(find.text('MAX WEIGHT'), findsOneWidget);
-      expect(find.text('BEST SET VOL'), findsOneWidget);
+      // Verify Unified Performance Summary Container is rendered
+      expect(find.byKey(const ValueKey('exercise_performance_summary_container')), findsOneWidget);
+      expect(find.text('Workout Progression'), findsOneWidget);
+      expect(find.text('METRIC'), findsOneWidget);
+      expect(find.text('CURRENT'), findsOneWidget);
+      expect(find.text('PREVIOUS'), findsOneWidget);
+      expect(find.text('6M MAX'), findsOneWidget);
+
+      // Verify all 3 metrics are displayed
+      expect(find.text('Volume'), findsOneWidget);
+      expect(find.text('Max Weight'), findsOneWidget);
+      expect(find.text('Max Vol/Set'), findsOneWidget);
 
       // Verify Total Reps chip counts ALL reps (10 + 6 = 16)
       expect(find.text('Total Reps: 16'), findsOneWidget);

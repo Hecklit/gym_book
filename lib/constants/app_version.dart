@@ -2,7 +2,7 @@
 /// Incremented with features, fixes, and commits.
 class AppVersion {
   static const String version = '1.0.15';
-  static const int buildNumber = 16;
+  static const int buildNumber = 17;
 
   static String get displayVersion => 'v1.0.15';
 }

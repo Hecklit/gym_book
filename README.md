@@ -14,9 +14,8 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **Warmup & Rich Notes**: Toggle warmup sets (`W`) and tag sets with quick notes via the note dialog (`"Drop set"`, `"To failure"`, `"PR!"`, `"Warmup"`, `"Slow tempo"`, `"Assisted"`, or custom text).
 - **Auto Rest Timer & Beep Alert**: Configurable countdown timer with synthesized 3-pulse audio alert tone (1000Hz / 1400Hz PCM WAV), vibration toggle, quick add buttons (`+15s`, `+30s`), and presets (15s, 30s, 45s, 60s, 90s, 2m, 3m, 5m).
 - **Drag-and-Drop Set Reordering**: Reorder sets within an exercise on the fly using intuitive drag handles (`⠿`).
-- **🎯 In-Workout PR Targets & 6-Month Benchmarks HUD**: Persistent, non-collapsible target HUD displaying **Max Weight** and **Best Set Volume** targets against *Last Time* and *6-Month PR*, with relative age indicators (`Today`, `Yesterday`, `3d ago`, `2w ago`, `3mo ago`) and stale PR alerts.
-- **🔢 Live Total Reps Counter**: Real-time counter badge (`Total Reps: N`) on each exercise card counting all planned and completed reps to gauge training volume across strength and hypertrophy regimes.
-- **Live Volume Progression Footer**: Structured 2-line volume footer on each exercise card comparing live expected volume against previous performance with color-coded percentage badges (`+X (+Y%)`).
+- **📊 Unified Workout Progression & Comparison**: Structured 4-column summary table on each exercise card comparing **Volume**, **Max Weight**, and **Max Vol/Set** against **Previous** (with delta badge) and **6-Month Max** (with relative age stamps like `Today`, `Yesterday`, `3d ago`, `2w ago`, `3mo ago`), turning green strictly when previous or 6-month benchmarks are exceeded.
+- **🔢 Live Total Reps Counter**: Real-time counter badge (`Total Reps: N`) in the summary container header counting all planned and completed reps to gauge training volume across strength and hypertrophy regimes.
 
 ### 🔁 Progressive Overload (Repeat Past Workouts)
 - **1-Tap Repeat**: Start new workout sessions directly from past workouts on the Home feed, History screen, or Workout Detail readout.
