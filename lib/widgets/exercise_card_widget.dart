@@ -36,12 +36,14 @@ class ExerciseCardWidget extends StatelessWidget {
     final presets = provider.getExercisePresets(exercise.id);
     final selectedPreset = provider.getSelectedPreset(exercise.id);
 
-    final currentVolume = sets.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps));
+    final currentVolume = ProgressionCalculator.computeEffectiveWorkoutSetsVolume(sets);
     final previousVolume = previousSets != null && previousSets!.isNotEmpty
-        ? previousSets!.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps))
+        ? ProgressionCalculator.computeEffectiveWorkoutSetsVolume(previousSets!)
         : activeTargets?.lastWorkoutVolume?.value;
 
     final totalReps = sets.fold<int>(0, (sum, s) => sum + s.reps);
+    final workingSetsCount = sets.where((s) => !s.isWarmup).length;
+    final isAtOrAboveSetCap = workingSetsCount >= 5;
 
     final currentMaxWeight = sets.fold<double>(0.0, (maxW, s) => s.weight > maxW ? s.weight : maxW);
     final previousMaxWeight = previousSets != null && previousSets!.isNotEmpty
@@ -291,17 +293,32 @@ class ExerciseCardWidget extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: isReadOnly ? null : () => provider.addSetToActiveWorkout(exercise.id),
-                    icon: Icon(isReadOnly ? Icons.lock_outline : Icons.add, size: 16),
+                    icon: Icon(
+                      isReadOnly
+                          ? Icons.lock_outline
+                          : (isAtOrAboveSetCap ? Icons.warning_amber_rounded : Icons.add),
+                      size: 16,
+                    ),
                     label: Text(
-                      isReadOnly ? 'Exercise Locked (Read-Only)' : 'Add Set',
+                      isReadOnly
+                          ? 'Exercise Locked (Read-Only)'
+                          : (isAtOrAboveSetCap
+                              ? 'Add Extra Set (5+ — diminishing returns)'
+                              : 'Add Set'),
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       side: BorderSide(
-                        color: isReadOnly ? AppTheme.cardBorder.withValues(alpha: 0.3) : AppTheme.cardBorder,
+                        color: isReadOnly
+                            ? AppTheme.cardBorder.withValues(alpha: 0.3)
+                            : (isAtOrAboveSetCap
+                                ? AppTheme.accentOrange.withValues(alpha: 0.7)
+                                : AppTheme.cardBorder),
                       ),
-                      foregroundColor: isReadOnly ? AppTheme.textMuted : null,
+                      foregroundColor: isReadOnly
+                          ? AppTheme.textMuted
+                          : (isAtOrAboveSetCap ? AppTheme.accentOrange : null),
                     ),
                   ),
                 ),
@@ -324,50 +341,91 @@ class ExerciseCardWidget extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title row with Total Reps
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.fitness_center, size: 13, color: AppTheme.textMuted),
-                          SizedBox(width: 5),
-                          Text(
-                            'Workout Progression',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.textSecondary,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppTheme.accentCyan.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(5),
-                          border: Border.all(color: AppTheme.accentCyan.withValues(alpha: 0.4), width: 0.8),
-                        ),
-                        child: Row(
+                  // Title row with Working Sets counter & Total Reps
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.repeat, size: 11, color: AppTheme.accentCyan),
-                            const SizedBox(width: 4),
+                            Icon(Icons.fitness_center, size: 13, color: AppTheme.textMuted),
+                            SizedBox(width: 5),
                             Text(
-                              'Total Reps: $totalReps',
-                              key: const ValueKey('exercise_total_reps_counter'),
-                              style: const TextStyle(
+                              'Workout Progression',
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: AppTheme.accentCyan,
+                                color: AppTheme.textSecondary,
+                                letterSpacing: 0.3,
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              key: const ValueKey('exercise_working_sets_counter'),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: (workingSetsCount > 5
+                                        ? Colors.redAccent
+                                        : (isAtOrAboveSetCap ? AppTheme.accentOrange : AppTheme.cardBorder))
+                                    .withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: (workingSetsCount > 5
+                                          ? Colors.redAccent
+                                          : (isAtOrAboveSetCap ? AppTheme.accentOrange : AppTheme.textMuted))
+                                      .withValues(alpha: 0.45),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                'Sets: $workingSetsCount/5',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: workingSetsCount > 5
+                                      ? Colors.redAccent
+                                      : (isAtOrAboveSetCap ? AppTheme.accentOrange : AppTheme.textSecondary),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppTheme.accentCyan.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: AppTheme.accentCyan.withValues(alpha: 0.4), width: 0.8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.repeat, size: 11, color: AppTheme.accentCyan),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Total Reps: $totalReps',
+                                    key: const ValueKey('exercise_total_reps_counter'),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.accentCyan,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
 

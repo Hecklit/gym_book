@@ -5,6 +5,16 @@ All notable changes to GymBook will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.21] - 2026-11-23
+### Added
+- **Working Set Counter & Soft Guardrail (`Sets: N/5`)**:
+  - Added a `Sets: N/5` pill in the `Workout Progression` header (excluding warmup sets `W`), turning orange at 5 working sets and red above 5.
+  - Updated the `Add Set` button to display a soft guardrail (`Add Extra Set (5+ — diminishing returns)`) once 5 working sets are reached, nudging toward quality sets without blocking extra sets.
+- **Reduced Volume Weighting Above 5 Working Sets**:
+  - Updated exercise volume calculations (`ExerciseCardWidget`, `ProgressionCalculator`, and `DBHelper` presets) so the first 5 working sets count at **100%**, while any working sets beyond 5 (6th+) count at **50%** toward session volume and Volume PRs (warmup sets remain excluded).
+
+---
+
 ## [1.0.20] - 2026-11-23
 ### Fixed
 - **Unified Oldest Unbroken Record Detection**:

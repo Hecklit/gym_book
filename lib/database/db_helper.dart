@@ -440,7 +440,7 @@ class DBHelper {
       final wRows = byWorkout[wId]!;
       double sessionMaxWeight = 0;
       double sessionMaxSetVol = 0;
-      double sessionTotalVol = 0;
+      final double sessionTotalVol = ProgressionCalculator.computeEffectiveRawSetsVolume(wRows);
       bool hasNonWarmup = false;
 
       for (final r in wRows) {
@@ -450,7 +450,6 @@ class DBHelper {
         final w = (r['weight'] as num).toDouble();
         final reps = r['reps'] as int;
         final setVol = w * reps;
-        sessionTotalVol += setVol;
         if (w > sessionMaxWeight) sessionMaxWeight = w;
         if (setVol > sessionMaxSetVol) sessionMaxSetVol = setVol;
       }

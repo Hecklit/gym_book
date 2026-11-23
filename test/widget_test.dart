@@ -1970,6 +1970,70 @@ void main() {
       expect(statuses.first.oldestMetric, 'volume');
       expect(targets.oldestPRMetric, 'volume');
     });
+
+    testWidgets('ExerciseCardWidget displays working sets counter (N/5) and soft guardrail at 5+ working sets', (tester) async {
+      final provider = WorkoutProvider();
+      await provider.startWorkout(title: 'Set Cap Guardrail Test');
+      final ex = Exercise(id: 'ex-cap', name: 'Leg Extension Cap', createdAt: DateTime.now());
+      await provider.addExerciseToActiveWorkout(ex); // 1 working set
+
+      // Add 1 warmup + 3 more working sets => 4 working sets, 1 warmup
+      provider.addSetToActiveWorkout(ex.id, weight: 30, reps: 10, isWarmup: true);
+      provider.addSetToActiveWorkout(ex.id, weight: 50, reps: 10);
+      provider.addSetToActiveWorkout(ex.id, weight: 50, reps: 10);
+      provider.addSetToActiveWorkout(ex.id, weight: 50, reps: 10);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider<WorkoutProvider>.value(
+              value: provider,
+              child: Consumer<WorkoutProvider>(
+                builder: (context, prov, _) {
+                  final sets = prov.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+                  return SingleChildScrollView(
+                    child: ExerciseCardWidget(exercise: ex, sets: sets),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 4 working sets (warmup excluded) -> standard Add Set button
+      expect(find.text('Sets: 4/5'), findsOneWidget);
+      expect(find.text('Add Set'), findsOneWidget);
+
+      // Add 5th working set -> soft guardrail appears
+      await tester.tap(find.text('Add Set'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sets: 5/5'), findsOneWidget);
+      expect(find.text('Add Extra Set (5+ — diminishing returns)'), findsOneWidget);
+
+      provider.cancelWorkout();
+    });
+
+    test('Effective volume counts first 5 working sets at 100% and sets beyond 5 at 50% (warmups excluded)', () {
+      final now = DateTime.now();
+      final sets = <WorkoutSet>[
+        // 1 warmup set (0% volume)
+        WorkoutSet(id: 'w1', workoutId: 'w', exerciseId: 'e', setOrder: 1, weight: 50, reps: 10, isWarmup: true, isCompleted: true, createdAt: now),
+        // 5 working sets @ 100kg x 10 = 1000 each -> 5000 total
+        for (int i = 2; i <= 6; i++)
+          WorkoutSet(id: 's$i', workoutId: 'w', exerciseId: 'e', setOrder: i, weight: 100, reps: 10, isWarmup: false, isCompleted: true, createdAt: now),
+        // 6th & 7th working sets @ 100kg x 10 = 1000 * 0.5 = 500 each -> +1000
+        WorkoutSet(id: 's7', workoutId: 'w', exerciseId: 'e', setOrder: 7, weight: 100, reps: 10, isWarmup: false, isCompleted: true, createdAt: now),
+        WorkoutSet(id: 's8', workoutId: 'w', exerciseId: 'e', setOrder: 8, weight: 100, reps: 10, isWarmup: false, isCompleted: true, createdAt: now),
+      ];
+
+      expect(ProgressionCalculator.computeEffectiveWorkoutSetsVolume(sets), 6000.0);
+
+      final rawSets = sets.map((s) => s.toMap()).toList();
+      expect(ProgressionCalculator.computeEffectiveRawSetsVolume(rawSets), 6000.0);
+    });
   });
 }
 

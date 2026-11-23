@@ -1,6 +1,7 @@
 import '../models/exercise.dart';
 import '../models/exercise_progress.dart';
 import '../models/workout.dart';
+import '../models/workout_set.dart';
 
 /// Aggregated stats for an exercise in a single workout session.
 class ExerciseWorkoutStats {
@@ -200,6 +201,40 @@ class ExerciseRecordStatus {
 class ProgressionCalculator {
   const ProgressionCalculator._();
 
+  static const int optimalWorkingSetCap = 5;
+  static const double overCapVolumeMultiplier = 0.5;
+
+  /// Computes effective volume for a list of [WorkoutSet]s of a single exercise.
+  /// Warmup sets are excluded; the first 5 working sets count at 100%,
+  /// and any working sets beyond 5 count at 50%.
+  static double computeEffectiveWorkoutSetsVolume(List<WorkoutSet> sets) {
+    double total = 0.0;
+    int workingIdx = 0;
+    for (final s in sets) {
+      if (s.isWarmup) continue;
+      final mult = workingIdx < optimalWorkingSetCap ? 1.0 : overCapVolumeMultiplier;
+      total += s.weight * s.reps * mult;
+      workingIdx++;
+    }
+    return total;
+  }
+
+  /// Computes effective volume for raw DB set maps of a single exercise in a workout.
+  static double computeEffectiveRawSetsVolume(List<Map<String, dynamic>> rawSets) {
+    double total = 0.0;
+    int workingIdx = 0;
+    for (final s in rawSets) {
+      final isWarmup = (s['is_warmup'] as int? ?? 0) == 1;
+      if (isWarmup) continue;
+      final weight = (s['weight'] as num).toDouble();
+      final reps = s['reps'] as int;
+      final mult = workingIdx < optimalWorkingSetCap ? 1.0 : overCapVolumeMultiplier;
+      total += weight * reps * mult;
+      workingIdx++;
+    }
+    return total;
+  }
+
   /// Calculates estimated One Rep Max (1RM) using the standard Epley formula:
   /// 1RM = weight * (1 + reps / 30)
   static double calculateEstimated1RM(double weight, int reps) {
@@ -234,7 +269,7 @@ class ProgressionCalculator {
       double highestWeight = 0;
       int highestWeightReps = 0;
 
-      double totalVolume = 0;
+      final double totalVolume = computeEffectiveRawSetsVolume(sets);
       int totalSets = 0;
 
       double highestSetVolume = 0;
@@ -251,7 +286,6 @@ class ProgressionCalculator {
 
         totalSets++;
         final setVolume = weight * reps;
-        totalVolume += setVolume;
 
         // 1. Highest weight (no matter how many reps)
         if (weight > highestWeight || (weight == highestWeight && reps > highestWeightReps)) {
@@ -432,14 +466,13 @@ class ProgressionCalculator {
       double sessionMaxSetVolumeWeight = 0;
       int sessionMaxSetVolumeReps = 0;
 
-      // 3. Session Total Volume
-      double sessionTotalVolume = 0;
+      // 3. Session Total Volume (sets > 5 counted at 50%)
+      final double sessionTotalVolume = computeEffectiveRawSetsVolume(nonWarmupSets);
 
       for (final s in nonWarmupSets) {
         final weight = (s['weight'] as num).toDouble();
         final reps = s['reps'] as int;
         final setVol = weight * reps;
-        sessionTotalVolume += setVol;
 
         if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
           sessionMaxWeight = weight;
@@ -504,13 +537,12 @@ class ProgressionCalculator {
       double sessionMaxSetVolume = 0;
       double sessionMaxSetVolumeWeight = 0;
       int sessionMaxSetVolumeReps = 0;
-      double sessionTotalVolume = 0;
+      final double sessionTotalVolume = computeEffectiveRawSetsVolume(nonWarmupSets);
 
       for (final s in nonWarmupSets) {
         final weight = (s['weight'] as num).toDouble();
         final reps = s['reps'] as int;
         final setVol = weight * reps;
-        sessionTotalVolume += setVol;
 
         if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
           sessionMaxWeight = weight;
@@ -598,7 +630,7 @@ class ProgressionCalculator {
 
         double sessionMaxWeight = 0;
         int sessionMaxWeightReps = 0;
-        double sessionTotalVolume = 0;
+        final double sessionTotalVolume = computeEffectiveWorkoutSetsVolume(sets.cast<WorkoutSet>());
         double sessionMaxSetVolume = 0;
         double sessionMaxSetVolWeight = 0;
         int sessionMaxSetVolReps = 0;
@@ -607,7 +639,6 @@ class ProgressionCalculator {
           final double weight = s.weight;
           final int reps = s.reps;
           final setVol = weight * reps;
-          sessionTotalVolume += setVol;
 
           if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
             sessionMaxWeight = weight;
@@ -729,7 +760,7 @@ class ProgressionCalculator {
         double sessionMaxSetVolume = 0;
         double sessionMaxSetVolWeight = 0;
         int sessionMaxSetVolReps = 0;
-        double sessionTotalVolume = 0;
+        final double sessionTotalVolume = computeEffectiveRawSetsVolume(sets);
 
         for (final s in sets) {
           final isWarmup = (s['is_warmup'] as int? ?? 0) == 1;
@@ -738,7 +769,6 @@ class ProgressionCalculator {
           final weight = (s['weight'] as num).toDouble();
           final reps = s['reps'] as int;
           final setVol = weight * reps;
-          sessionTotalVolume += setVol;
 
           if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
             sessionMaxWeight = weight;

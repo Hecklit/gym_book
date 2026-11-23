@@ -16,7 +16,7 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **Drag-and-Drop Set Reordering**: Reorder sets within an exercise on the fly using intuitive drag handles (`⠿`).
 - **🛡️ Accidental Deletion Protection & Instant Undo**: Deep 65% swipe resistance prevents accidental set deletion while scrolling vertically, paired with tactile haptic feedback and a 4-second floating SnackBar with instant 1-tap **UNDO** restoration.
 - **📊 Unified Workout Progression & Comparison**: Structured 4-column summary table on each exercise card comparing **Volume**, **Max Weight**, and **Max Vol/Set** against **Previous** (with delta badge) and **6-Month Max** (with relative age stamps like `Today`, `Yesterday`, `3d ago`, `2w ago`, `3mo ago`), turning green strictly when previous or 6-month benchmarks are exceeded.
-- **🔢 Live Total Reps Counter**: Real-time counter badge (`Total Reps: N`) in the summary container header counting all planned and completed reps to gauge training volume across strength and hypertrophy regimes.
+- **🔢 Live Total Reps & Working Sets Counter**: Real-time `Sets: N/5` guardrail pill (warmups excluded, nudging at 5+ working sets) and `Total Reps: N` counter in the summary header.
 
 ### 🔁 Progressive Overload (Repeat Past Workouts)
 - **1-Tap Repeat**: Start new workout sessions directly from past workouts on the Home feed, History screen, or Workout Detail readout.
