@@ -482,42 +482,70 @@ class ProgressionCalculator {
         }
       }
 
-      // Check if session falls within 6 months
+      // Check if session falls within 6 months (we will re-evaluate 6M records chronologically ascending below)
       if (sessionDate.isAfter(sixMonthsCutoff)) {
-        if (sessionMaxWeight > 0) {
-          if (sixMonthMaxWeight == null ||
-              sessionMaxWeight > sixMonthMaxWeight.value ||
-              (sessionMaxWeight == sixMonthMaxWeight.value && sessionMaxWeightReps > sixMonthMaxWeight.reps)) {
-            sixMonthMaxWeight = PRRecord(
-              value: sessionMaxWeight,
-              weight: sessionMaxWeight,
-              reps: sessionMaxWeightReps,
-              date: sessionDate,
-            );
-          }
-        }
+        // Keep track for ascending pass
+      }
+    }
 
-        if (sessionMaxSetVolume > 0) {
-          if (sixMonthMaxSetVolume == null || sessionMaxSetVolume > sixMonthMaxSetVolume.value) {
-            sixMonthMaxSetVolume = PRRecord(
-              value: sessionMaxSetVolume,
-              weight: sessionMaxSetVolumeWeight,
-              reps: sessionMaxSetVolumeReps,
-              date: sessionDate,
-            );
-          }
-        }
+    // Evaluate 6-month records in chronological ASCENDING order (oldest to newest)
+    // using strict `>` so dates match the exact session each record was first broken.
+    final ascendingWorkouts = workoutList.reversed;
+    for (final entry in ascendingWorkouts) {
+      final sets = entry.value;
+      final nonWarmupSets = sets.where((s) => (s['is_warmup'] as int? ?? 0) == 0).toList();
+      if (nonWarmupSets.isEmpty) continue;
 
-        if (sessionTotalVolume > 0) {
-          if (sixMonthMaxWorkoutVolume == null || sessionTotalVolume > sixMonthMaxWorkoutVolume.value) {
-            sixMonthMaxWorkoutVolume = PRRecord(
-              value: sessionTotalVolume,
-              weight: 0,
-              reps: 0,
-              date: sessionDate,
-            );
-          }
+      final sessionDate = DateTime.fromMillisecondsSinceEpoch(nonWarmupSets.first['start_time'] as int);
+      if (!sessionDate.isAfter(sixMonthsCutoff)) continue;
+
+      double sessionMaxWeight = 0;
+      int sessionMaxWeightReps = 0;
+      double sessionMaxSetVolume = 0;
+      double sessionMaxSetVolumeWeight = 0;
+      int sessionMaxSetVolumeReps = 0;
+      double sessionTotalVolume = 0;
+
+      for (final s in nonWarmupSets) {
+        final weight = (s['weight'] as num).toDouble();
+        final reps = s['reps'] as int;
+        final setVol = weight * reps;
+        sessionTotalVolume += setVol;
+
+        if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
+          sessionMaxWeight = weight;
+          sessionMaxWeightReps = reps;
         }
+        if (setVol > sessionMaxSetVolume) {
+          sessionMaxSetVolume = setVol;
+          sessionMaxSetVolumeWeight = weight;
+          sessionMaxSetVolumeReps = reps;
+        }
+      }
+
+      if (sessionMaxWeight > 0 && (sixMonthMaxWeight == null || sessionMaxWeight > sixMonthMaxWeight.value)) {
+        sixMonthMaxWeight = PRRecord(
+          value: sessionMaxWeight,
+          weight: sessionMaxWeight,
+          reps: sessionMaxWeightReps,
+          date: sessionDate,
+        );
+      }
+      if (sessionMaxSetVolume > 0 && (sixMonthMaxSetVolume == null || sessionMaxSetVolume > sixMonthMaxSetVolume.value)) {
+        sixMonthMaxSetVolume = PRRecord(
+          value: sessionMaxSetVolume,
+          weight: sessionMaxSetVolumeWeight,
+          reps: sessionMaxSetVolumeReps,
+          date: sessionDate,
+        );
+      }
+      if (sessionTotalVolume > 0 && (sixMonthMaxWorkoutVolume == null || sessionTotalVolume > sixMonthMaxWorkoutVolume.value)) {
+        sixMonthMaxWorkoutVolume = PRRecord(
+          value: sessionTotalVolume,
+          weight: 0,
+          reps: 0,
+          date: sessionDate,
+        );
       }
     }
 

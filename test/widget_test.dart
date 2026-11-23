@@ -1904,6 +1904,72 @@ void main() {
 
       provider.cancelWorkout();
     });
+
+    test('computePRTargets and computeExerciseRecordStatuses agree on oldest unbroken metric', () {
+      final now = DateTime.now();
+      final ex = Exercise(id: 'ex-sync', name: 'Leg Extension Sync', createdAt: now);
+
+      // 30d ago: Volume PR (4 sets x 50kg x 10 = 2000kg total, 500kg set vol)
+      // 15d ago: Max Weight PR (60kg x 10), Max Vol/Set PR (600kg)
+      // 5d ago: Matched Max Weight (60kg x 8)
+      final rawSets = [
+        {
+          'exercise_id': ex.id,
+          'workout_id': 'w1',
+          'start_time': now.subtract(const Duration(days: 30)).millisecondsSinceEpoch,
+          'weight': 50.0,
+          'reps': 10,
+          'is_warmup': 0,
+        },
+        {
+          'exercise_id': ex.id,
+          'workout_id': 'w1',
+          'start_time': now.subtract(const Duration(days: 30)).millisecondsSinceEpoch,
+          'weight': 50.0,
+          'reps': 10,
+          'is_warmup': 0,
+        },
+        {
+          'exercise_id': ex.id,
+          'workout_id': 'w1',
+          'start_time': now.subtract(const Duration(days: 30)).millisecondsSinceEpoch,
+          'weight': 50.0,
+          'reps': 10,
+          'is_warmup': 0,
+        },
+        {
+          'exercise_id': ex.id,
+          'workout_id': 'w1',
+          'start_time': now.subtract(const Duration(days: 30)).millisecondsSinceEpoch,
+          'weight': 50.0,
+          'reps': 10,
+          'is_warmup': 0,
+        },
+        {
+          'exercise_id': ex.id,
+          'workout_id': 'w2',
+          'start_time': now.subtract(const Duration(days: 15)).millisecondsSinceEpoch,
+          'weight': 60.0,
+          'reps': 10,
+          'is_warmup': 0,
+        },
+        {
+          'exercise_id': ex.id,
+          'workout_id': 'w3',
+          'start_time': now.subtract(const Duration(days: 5)).millisecondsSinceEpoch,
+          'weight': 60.0,
+          'reps': 8,
+          'is_warmup': 0,
+        },
+      ];
+
+      final targets = ProgressionCalculator.computePRTargets(ex.id, rawSets, now: now);
+      final statuses = ProgressionCalculator.computeExerciseRecordStatuses(exercises: [ex], rawSets: rawSets);
+
+      expect(statuses.length, 1);
+      expect(statuses.first.oldestMetric, 'volume');
+      expect(targets.oldestPRMetric, 'volume');
+    });
   });
 }
 

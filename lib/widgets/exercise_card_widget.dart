@@ -31,6 +31,8 @@ class ExerciseCardWidget extends StatelessWidget {
     final isReadOnly = provider.isExerciseReadOnly(exercise.id);
 
     final activeTargets = prTargets ?? provider.getPRTargets(exercise.id);
+    final recordStatus = provider.exerciseRecordStatuses.where((s) => s.exercise.id == exercise.id).firstOrNull;
+    final oldestMetric = recordStatus?.oldestMetric ?? activeTargets?.oldestPRMetric;
     final presets = provider.getExercisePresets(exercise.id);
     final selectedPreset = provider.getSelectedPreset(exercise.id);
 
@@ -223,7 +225,7 @@ class ExerciseCardWidget extends StatelessWidget {
 
             if (presets != null && presets.isNotEmpty) ...[
               const SizedBox(height: 10),
-              _buildPresetSelector(context, provider, presets, selectedPreset, activeTargets, isReadOnly),
+              _buildPresetSelector(context, provider, presets, selectedPreset, oldestMetric, isReadOnly),
             ],
 
             const SizedBox(height: 12),
@@ -416,7 +418,7 @@ class ExerciseCardWidget extends StatelessWidget {
                     prev: previousVolume,
                     sixMRecord: activeTargets?.sixMonthMaxWorkoutVolume,
                     unit: unit,
-                    isOldestPR: activeTargets?.oldestPRMetric == 'volume',
+                    isOldestPR: oldestMetric == 'volume',
                   ),
                   const SizedBox(height: 6),
 
@@ -427,7 +429,7 @@ class ExerciseCardWidget extends StatelessWidget {
                     prev: previousMaxWeight,
                     sixMRecord: activeTargets?.sixMonthMaxWeight,
                     unit: unit,
-                    isOldestPR: activeTargets?.oldestPRMetric == 'weight',
+                    isOldestPR: oldestMetric == 'weight',
                   ),
                   const SizedBox(height: 6),
 
@@ -438,7 +440,7 @@ class ExerciseCardWidget extends StatelessWidget {
                     prev: previousMaxSetVol,
                     sixMRecord: activeTargets?.sixMonthMaxSetVolume,
                     unit: unit,
-                    isOldestPR: activeTargets?.oldestPRMetric == 'set_volume',
+                    isOldestPR: oldestMetric == 'set_volume',
                   ),
                 ],
               ),
@@ -633,7 +635,7 @@ class ExerciseCardWidget extends StatelessWidget {
     WorkoutProvider provider,
     Map<String, List<WorkoutSet>> presets,
     String selectedPreset,
-    ExercisePRTargets? activeTargets,
+    String? oldestMetric,
     bool isReadOnly,
   ) {
     final options = <({String key, String label})>[
@@ -644,7 +646,6 @@ class ExerciseCardWidget extends StatelessWidget {
     ];
 
     if (options.isEmpty) return const SizedBox.shrink();
-    final oldestMetric = activeTargets?.oldestPRMetric;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

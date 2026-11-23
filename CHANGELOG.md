@@ -5,6 +5,13 @@ All notable changes to GymBook will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.20] - 2026-11-23
+### Fixed
+- **Unified Oldest Unbroken Record Detection**:
+  - Updated `ProgressionCalculator.computePRTargets` to evaluate 6-month records chronologically ascending with strict `>` (matching `computeExerciseRecordStatuses`), and unified `ExerciseCardWidget` to use `exerciseRecordStatuses` as the single source of truth so **Next Targets** and active workout cards always highlight the exact same record to break next.
+
+---
+
 ## [1.0.19] - 2026-11-23
 ### Added
 - **Record-Targeted Workout Presets (`Last`, `Volume`, `Max Weight`, `Max Vol/Set`)**:
