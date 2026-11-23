@@ -32,6 +32,8 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 - **Visual Progression Charts**: Interactive graphs powered by `fl_chart` with customized tooltips, min/max Y axis bounds, and matching gradient fills.
 - **Progressive Overload Comparison**: Detailed session log cards comparing each performance against the previous session with color-coded deltas (e.g., `+2.5 kg (+3.2%)`, `+2 reps`, 1RM delta).
 - **Workout Focus Classification**: Categorize sessions by **Full Body**, **Upper Body**, **Leg day**, or **Skill** with color-coded badges and GitHub-style calendar heatmaps.
+- **Workout History PB Breakdown**: See how many and which Personal Bests (Max Weight, Volume, Max Vol/Set) were broken in each historical workout.
+- **Next Targets (Longest Unbroken Records) & Exercise Pausing**: View exercises sorted by which record has remained unbroken the longest, and pause/unpause exercises you aren't currently progressing on.
 
 ### ✏️ Past Workout Editing & Duration Adjustment
 - **Comprehensive Editor**: Edit past workout sessions at any time with modular `WorkoutSetEditor`.

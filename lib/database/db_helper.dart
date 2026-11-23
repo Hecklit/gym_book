@@ -41,6 +41,9 @@ class DBHelper {
         try {
           await db.execute("ALTER TABLE workouts ADD COLUMN focus TEXT DEFAULT 'full_body'");
         } catch (_) {}
+        try {
+          await db.execute("ALTER TABLE exercises ADD COLUMN is_paused INTEGER DEFAULT 0");
+        } catch (_) {}
       },
     );
 
@@ -60,7 +63,8 @@ class DBHelper {
         machine_settings TEXT,
         notes TEXT,
         created_at INTEGER NOT NULL,
-        is_archived INTEGER DEFAULT 0
+        is_archived INTEGER DEFAULT 0,
+        is_paused INTEGER DEFAULT 0
       )
     ''');
 
@@ -451,6 +455,28 @@ class DBHelper {
     ''');
 
     return ProgressionCalculator.computeProgression(exercises: exercises, rawSets: rows);
+  }
+
+  /// Computes all-time record statuses for all exercises, sorted by oldest unbroken record first
+  Future<List<ExerciseRecordStatus>> getExerciseRecordStatuses() async {
+    final db = await database;
+    final exercises = await getExercises();
+
+    final rows = await db.rawQuery('''
+      SELECT 
+        ws.exercise_id,
+        w.id as workout_id,
+        w.start_time,
+        ws.weight,
+        ws.reps,
+        ws.is_warmup
+      FROM workout_sets ws
+      INNER JOIN workouts w ON ws.workout_id = w.id
+      WHERE w.is_completed = 1 AND ws.is_completed = 1 AND ws.is_warmup = 0
+      ORDER BY ws.exercise_id, w.start_time ASC
+    ''');
+
+    return ProgressionCalculator.computeExerciseRecordStatuses(exercises: exercises, rawSets: rows);
   }
 
   // ================= IMPORT / EXPORT / BACKUP =================

@@ -80,6 +80,7 @@ class BackupSerializer {
             'notes': m['notes']?.toString(),
             'created_at': _parseIntMillis(m['created_at']),
             'is_archived': _parseBoolInt(m['is_archived'], defaultValue: 0),
+            'is_paused': _parseBoolInt(m['is_paused'], defaultValue: 0),
           });
         }
       }

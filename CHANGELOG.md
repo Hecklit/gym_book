@@ -5,6 +5,19 @@ All notable changes to GymBook will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.17] - 2026-11-23
+### Added
+- **Workout History Personal Best (PB) Breakdown**:
+  - Each workout card under the **Workouts** tab now displays a PB count badge (`N PB` / `N PBs`) and lists every Personal Best broken during that session (Exercise name + Max Weight, Volume, and/or Max Vol/Set), strictly exceeding prior sessions.
+- **Longest Unbroken Records ("Next Targets") in Exercise Progress**:
+  - Added a **Next Targets** view to the **Exercise Progress** tab, sorting exercises by whichever all-time record (Max Weight, Max Vol/Set, or Volume) has remained unbroken the longest.
+  - Highlights the oldest unbroken record with its elapsed age and displays all 3 metric records per exercise for quick session planning.
+- **Pause & Unpause Exercises**:
+  - Added `isPaused` support (SQLite `is_paused` column with safe migration and backwards-compatible `BackupSerializer` normalization).
+  - Pause/unpause exercises directly from the **Next Targets** list (with a collapsible **Paused Exercises** section to restore them) or from the **Exercise Library** menu.
+
+---
+
 ## [1.0.16] - 2026-10-12
 ### Added
 - **Accidental Deletion Prevention & Deep Swipe Threshold**:

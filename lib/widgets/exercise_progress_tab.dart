@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../domain/progression_calculator.dart';
 import '../models/exercise_progress.dart';
 import '../screens/exercise_detail_screen.dart';
 import '../theme/app_theme.dart';
@@ -7,14 +8,18 @@ import '../theme/app_theme.dart';
 /// Modularized exercise progression & statistics tab widget.
 class ExerciseProgressTab extends StatefulWidget {
   final List<ExerciseProgress> progressList;
+  final List<ExerciseRecordStatus> recordStatuses;
   final String unit;
   final int totalWorkouts;
+  final ValueChanged<String>? onTogglePause;
 
   const ExerciseProgressTab({
     super.key,
     required this.progressList,
+    this.recordStatuses = const [],
     required this.unit,
     required this.totalWorkouts,
+    this.onTogglePause,
   });
 
   @override
@@ -25,6 +30,10 @@ class _ExerciseProgressTabState extends State<ExerciseProgressTab> {
   String _selectedCategory = 'All';
   String _searchQuery = '';
   bool _showRecentOnly = false; // false = Overall (first vs latest), true = Recent (last 2 sessions)
+  bool _showNextTargets = false; // false = Progression list, true = Longest Unbroken Records list
+  bool _showPausedExercises = false;
+
+  String _formatVal(double val) => val % 1 == 0 ? val.toInt().toString() : val.toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {
@@ -115,70 +124,153 @@ class _ExerciseProgressTabState extends State<ExerciseProgressTab> {
 
         const SizedBox(height: 12),
 
-        // Comparison mode toggle & search
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceBg,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppTheme.cardBorder),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => setState(() => _showRecentOnly = false),
-                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: !_showRecentOnly ? AppTheme.accentGreen.withValues(alpha: 0.15) : Colors.transparent,
-                            borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Overall (Started vs Now)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: !_showRecentOnly ? AppTheme.accentGreen : AppTheme.textMuted,
-                              ),
-                            ),
+        // Primary View Mode Toggle: Next Targets (Longest Unbroken) vs All Progression
+        Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppTheme.cardBorder),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  key: const ValueKey('progress_mode_next_targets'),
+                  onTap: () => setState(() => _showNextTargets = true),
+                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color: _showNextTargets ? AppTheme.accentOrange.withValues(alpha: 0.16) : Colors.transparent,
+                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.hourglass_bottom,
+                          size: 14,
+                          color: _showNextTargets ? AppTheme.accentOrange : AppTheme.textMuted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Next Targets',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _showNextTargets ? AppTheme.accentOrange : AppTheme.textMuted,
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => setState(() => _showRecentOnly = true),
-                        borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _showRecentOnly ? AppTheme.accentCyan.withValues(alpha: 0.15) : Colors.transparent,
-                            borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Recent (Last 2 Sessions)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: _showRecentOnly ? AppTheme.accentCyan : AppTheme.textMuted,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: InkWell(
+                  key: const ValueKey('progress_mode_all_progression'),
+                  onTap: () => setState(() => _showNextTargets = false),
+                  borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color: !_showNextTargets ? AppTheme.accentGreen.withValues(alpha: 0.15) : Colors.transparent,
+                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.trending_up,
+                          size: 14,
+                          color: !_showNextTargets ? AppTheme.accentGreen : AppTheme.textMuted,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Progression',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: !_showNextTargets ? AppTheme.accentGreen : AppTheme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
+
+        if (!_showNextTargets) ...[
+          const SizedBox(height: 10),
+
+          // Comparison mode toggle
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceBg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppTheme.cardBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() => _showRecentOnly = false),
+                          borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: !_showRecentOnly ? AppTheme.accentGreen.withValues(alpha: 0.15) : Colors.transparent,
+                              borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Overall (Started vs Now)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: !_showRecentOnly ? AppTheme.accentGreen : AppTheme.textMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() => _showRecentOnly = true),
+                          borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _showRecentOnly ? AppTheme.accentCyan.withValues(alpha: 0.15) : Colors.transparent,
+                              borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Recent (Last 2 Sessions)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: _showRecentOnly ? AppTheme.accentCyan : AppTheme.textMuted,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
 
         const SizedBox(height: 10),
 
@@ -223,8 +315,11 @@ class _ExerciseProgressTabState extends State<ExerciseProgressTab> {
           const SizedBox(height: 12),
         ],
 
-        // Exercises Progress List
-        ...filtered.map((p) {
+        if (_showNextTargets)
+          ..._buildNextTargetsList(context)
+        else
+          // Exercises Progress List
+          ...filtered.map((p) {
           final SessionBest startSession = _showRecentOnly && p.previousSession != null
               ? p.previousSession!
               : p.firstSession;
@@ -399,6 +494,287 @@ class _ExerciseProgressTabState extends State<ExerciseProgressTab> {
             ),
           );
         }),
+      ],
+    );
+  }
+
+  List<Widget> _buildNextTargetsList(BuildContext context) {
+    final matchingStatuses = widget.recordStatuses.where((s) {
+      final matchesCategory = _selectedCategory == 'All' || s.exercise.category == _selectedCategory;
+      final matchesSearch = _searchQuery.isEmpty || s.exercise.name.toLowerCase().contains(_searchQuery.toLowerCase());
+      return matchesCategory && matchesSearch;
+    }).toList();
+
+    final activeStatuses = matchingStatuses.where((s) => !s.exercise.isPaused).toList();
+    final pausedStatuses = matchingStatuses.where((s) => s.exercise.isPaused).toList();
+
+    final List<Widget> widgets = [];
+
+    if (activeStatuses.isEmpty && pausedStatuses.isEmpty) {
+      widgets.add(
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 32),
+          child: Center(
+            child: Text(
+              'No matching exercises with records found',
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
+            ),
+          ),
+        ),
+      );
+      return widgets;
+    }
+
+    if (activeStatuses.isEmpty) {
+      widgets.add(
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Center(
+            child: Text(
+              'All matching exercises are currently paused',
+              style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
+            ),
+          ),
+        ),
+      );
+    } else {
+      for (final status in activeStatuses) {
+        widgets.add(_buildNextTargetCard(context, status, isPaused: false));
+      }
+    }
+
+    if (pausedStatuses.isNotEmpty) {
+      widgets.add(const SizedBox(height: 8));
+      widgets.add(
+        InkWell(
+          key: const ValueKey('toggle_paused_exercises_button'),
+          onTap: () => setState(() => _showPausedExercises = !_showPausedExercises),
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceBg,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppTheme.cardBorder),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.pause_circle_outline, size: 16, color: AppTheme.textMuted),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Paused Exercises (${pausedStatuses.length})',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textSecondary),
+                    ),
+                  ],
+                ),
+                Icon(
+                  _showPausedExercises ? Icons.expand_less : Icons.expand_more,
+                  color: AppTheme.textMuted,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      if (_showPausedExercises) {
+        widgets.add(const SizedBox(height: 10));
+        for (final status in pausedStatuses) {
+          widgets.add(_buildNextTargetCard(context, status, isPaused: true));
+        }
+      }
+    }
+
+    return widgets;
+  }
+
+  Widget _buildNextTargetCard(BuildContext context, ExerciseRecordStatus status, {required bool isPaused}) {
+    final ex = status.exercise;
+    final oldestAge = status.oldestRecord.formattedAge();
+
+    return Card(
+      key: ValueKey('next_target_card_${ex.id}'),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ExerciseDetailScreen(exercise: ex),
+            ),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ex.name,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: isPaused ? AppTheme.textSecondary : AppTheme.textPrimary,
+                          ),
+                        ),
+                        if (ex.category != null || (ex.machineSettings != null && ex.machineSettings!.isNotEmpty)) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (ex.category != null) ex.category,
+                              if (ex.machineSettings != null && ex.machineSettings!.isNotEmpty) '⚙️ ${ex.machineSettings}'
+                            ].join(' • '),
+                            style: const TextStyle(fontSize: 11, color: AppTheme.textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Longest Unbroken Badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (isPaused ? AppTheme.textMuted : AppTheme.accentOrange).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: (isPaused ? AppTheme.textMuted : AppTheme.accentOrange).withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.hourglass_bottom,
+                          size: 13,
+                          color: isPaused ? AppTheme.textMuted : AppTheme.accentOrange,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${status.oldestMetricLabel} • $oldestAge',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isPaused ? AppTheme.textMuted : AppTheme.accentOrange,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.onTogglePause != null) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      key: ValueKey('pause_toggle_${ex.id}'),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      icon: Icon(
+                        isPaused ? Icons.play_circle_outline : Icons.pause_circle_outline,
+                        size: 22,
+                        color: isPaused ? AppTheme.accentGreen : AppTheme.textMuted,
+                      ),
+                      tooltip: isPaused ? 'Unpause exercise' : 'Pause exercise',
+                      onPressed: () => widget.onTogglePause!(ex.id),
+                    ),
+                  ],
+                ],
+              ),
+
+              const SizedBox(height: 10),
+              const Divider(height: 1),
+              const SizedBox(height: 10),
+
+              // 3-Metric Record Breakdown
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricMiniCell(
+                      label: 'MAX WEIGHT',
+                      value: '${_formatVal(status.maxWeight.value)} ${widget.unit}',
+                      age: status.maxWeight.formattedAge(),
+                      isOldest: status.oldestMetric == 'weight' && !isPaused,
+                    ),
+                  ),
+                  Expanded(
+                    child: _MetricMiniCell(
+                      label: 'MAX VOL/SET',
+                      value: '${_formatVal(status.maxSetVolume.value)} ${widget.unit}',
+                      age: status.maxSetVolume.formattedAge(),
+                      isOldest: status.oldestMetric == 'set_volume' && !isPaused,
+                    ),
+                  ),
+                  Expanded(
+                    child: _MetricMiniCell(
+                      label: 'VOLUME',
+                      value: '${_formatVal(status.maxWorkoutVolume.value)} ${widget.unit}',
+                      age: status.maxWorkoutVolume.formattedAge(),
+                      isOldest: status.oldestMetric == 'volume' && !isPaused,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MetricMiniCell extends StatelessWidget {
+  final String label;
+  final String value;
+  final String age;
+  final bool isOldest;
+
+  const _MetricMiniCell({
+    required this.label,
+    required this.value,
+    required this.age,
+    required this.isOldest,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 9,
+            fontWeight: FontWeight.bold,
+            color: isOldest ? AppTheme.accentOrange : AppTheme.textMuted,
+            letterSpacing: 0.4,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: isOldest ? AppTheme.accentOrange : AppTheme.textPrimary,
+          ),
+        ),
+        Text(
+          age,
+          style: TextStyle(
+            fontSize: 11,
+            color: isOldest ? AppTheme.accentOrange.withValues(alpha: 0.85) : AppTheme.textMuted,
+          ),
+        ),
       ],
     );
   }

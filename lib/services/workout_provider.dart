@@ -33,9 +33,18 @@ class WorkoutProvider extends ChangeNotifier {
   List<ExerciseProgress> _exerciseProgress = [];
   List<ExerciseProgress> get exerciseProgress => _exerciseProgress;
 
+  // Exercise Record Statuses (for Longest Unbroken Records)
+  List<ExerciseRecordStatus> _exerciseRecordStatuses = [];
+  List<ExerciseRecordStatus> get exerciseRecordStatuses => _exerciseRecordStatuses;
+
   // Workouts History
   List<Workout> _workouts = [];
   List<Workout> get workouts => _workouts;
+
+  // Personal Bests broken per workout (workoutId -> List<WorkoutPR>)
+  Map<String, List<WorkoutPR>> _workoutPRs = {};
+  Map<String, List<WorkoutPR>> get workoutPRs => _workoutPRs;
+  List<WorkoutPR> getPRsForWorkout(String workoutId) => _workoutPRs[workoutId] ?? const [];
 
   // Active Workout Session
   Workout? _activeWorkout;
@@ -276,16 +285,44 @@ class WorkoutProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> setExercisePaused(String exerciseId, bool isPaused) async {
+    final ex = _exercises.where((e) => e.id == exerciseId).firstOrNull ??
+        await _dbHelper.getExerciseById(exerciseId);
+    if (ex == null) return;
+    final updated = ex.copyWith(isPaused: isPaused);
+    await _dbHelper.updateExercise(updated);
+    await loadExercises();
+    await loadExerciseProgress();
+    final index = _activeExercises.indexWhere((e) => e.id == exerciseId);
+    if (index != -1) {
+      _activeExercises[index] = updated;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleExercisePaused(String exerciseId) async {
+    final ex = _exercises.where((e) => e.id == exerciseId).firstOrNull ??
+        await _dbHelper.getExerciseById(exerciseId);
+    if (ex == null) return;
+    await setExercisePaused(exerciseId, !ex.isPaused);
+  }
+
   // ================= WORKOUT HISTORY & STATS =================
 
   Future<void> loadWorkouts() async {
     _workouts = await _dbHelper.getWorkouts(limit: 50);
+    final exercisesMap = {for (var e in _exercises) e.id: e};
+    _workoutPRs = ProgressionCalculator.computeWorkoutPRs(
+      workouts: _workouts,
+      exercisesMap: exercisesMap,
+    );
     await loadExerciseProgress();
     notifyListeners();
   }
 
   Future<void> loadExerciseProgress() async {
     _exerciseProgress = await _dbHelper.getExercisesProgression();
+    _exerciseRecordStatuses = await _dbHelper.getExerciseRecordStatuses();
     notifyListeners();
   }
 

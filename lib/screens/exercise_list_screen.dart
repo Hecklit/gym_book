@@ -190,6 +190,21 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                                         style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
                                       ),
                                     ),
+                                  if (exercise.isPaused) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: AppTheme.accentOrange.withValues(alpha: 0.15),
+                                        borderRadius: BorderRadius.circular(4),
+                                        border: Border.all(color: AppTheme.accentOrange.withValues(alpha: 0.4), width: 0.8),
+                                      ),
+                                      child: const Text(
+                                        'PAUSED',
+                                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: AppTheme.accentOrange),
+                                      ),
+                                    ),
+                                  ],
                                   if (exercise.category != null &&
                                       exercise.machineSettings != null &&
                                       exercise.machineSettings!.isNotEmpty)
@@ -227,11 +242,27 @@ class _ExerciseListScreenState extends State<ExerciseListScreen> {
                               PopupMenuButton<String>(
                                 icon: const Icon(Icons.more_vert, size: 20, color: AppTheme.textMuted),
                                 onSelected: (value) {
-                                  if (value == 'delete') {
+                                  if (value == 'pause') {
+                                    provider.toggleExercisePaused(exercise.id);
+                                  } else if (value == 'delete') {
                                     _confirmDeleteExercise(context, exercise);
                                   }
                                 },
                                 itemBuilder: (ctx) => [
+                                  PopupMenuItem(
+                                    value: 'pause',
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          exercise.isPaused ? Icons.play_circle_outline : Icons.pause_circle_outline,
+                                          size: 18,
+                                          color: exercise.isPaused ? AppTheme.accentGreen : AppTheme.accentOrange,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(exercise.isPaused ? 'Unpause Exercise' : 'Pause Exercise'),
+                                      ],
+                                    ),
+                                  ),
                                   const PopupMenuItem(
                                     value: 'delete',
                                     child: Row(

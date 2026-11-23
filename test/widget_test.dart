@@ -18,6 +18,9 @@ import 'package:gym_book/widgets/workout_focus_selector.dart';
 import 'package:gym_book/domain/progression_calculator.dart';
 import 'package:gym_book/screens/exercise_detail_screen.dart';
 import 'package:gym_book/screens/workout_history_screen.dart';
+import 'package:gym_book/services/backup_serializer.dart';
+import 'package:gym_book/widgets/exercise_progress_tab.dart';
+import 'package:gym_book/widgets/workout_history_card.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -1399,6 +1402,259 @@ void main() {
       expect(find.byKey(Key('dismissible_${setToDelete.id}')), findsOneWidget);
 
       provider.cancelWorkout();
+    });
+  });
+
+  group('History Tab PBs, Longest Unbroken Records & Pause Tests', () {
+    test('ProgressionCalculator.computeWorkoutPRs detects strictly broken PBs per workout', () {
+      final now = DateTime(2026, 11, 20);
+      final ex = Exercise(id: 'ex-pb', name: 'Bench Press', createdAt: now);
+      final exercisesMap = {'ex-pb': ex};
+
+      final w1 = Workout(
+        id: 'w1',
+        title: 'Day 1',
+        startTime: now.subtract(const Duration(days: 10)),
+        isCompleted: true,
+        sets: [
+          WorkoutSet(id: 's1', workoutId: 'w1', exerciseId: 'ex-pb', setOrder: 1, weight: 80, reps: 10, isCompleted: true, createdAt: now),
+        ],
+      );
+
+      final w2 = Workout(
+        id: 'w2',
+        title: 'Day 2 (Equal)',
+        startTime: now.subtract(const Duration(days: 5)),
+        isCompleted: true,
+        sets: [
+          WorkoutSet(id: 's2', workoutId: 'w2', exerciseId: 'ex-pb', setOrder: 1, weight: 80, reps: 10, isCompleted: true, createdAt: now),
+        ],
+      );
+
+      final w3 = Workout(
+        id: 'w3',
+        title: 'Day 3 (New Weight & Set Vol)',
+        startTime: now,
+        isCompleted: true,
+        sets: [
+          WorkoutSet(id: 's3', workoutId: 'w3', exerciseId: 'ex-pb', setOrder: 1, weight: 85, reps: 10, isCompleted: true, createdAt: now),
+        ],
+      );
+
+      final prs = ProgressionCalculator.computeWorkoutPRs(
+        workouts: [w3, w1, w2],
+        exercisesMap: exercisesMap,
+      );
+
+      // w1 is baseline -> no broken PBs
+      expect(prs['w1'], isNull);
+      // w2 matched w1 -> no broken PBs
+      expect(prs['w2'], isNull);
+      // w3 beat weight (85 > 80), volume (850 > 800), and set_volume (850 > 800)
+      expect(prs['w3']?.length, 3);
+      expect(prs['w3']!.map((p) => p.metric).toSet(), {'weight', 'volume', 'set_volume'});
+    });
+
+    test('ProgressionCalculator.computeExerciseRecordStatuses sorts longest unbroken first', () {
+      final now = DateTime.now();
+      final exOld = Exercise(id: 'ex-old', name: 'Squat', createdAt: now);
+      final exNew = Exercise(id: 'ex-new', name: 'Deadlift', createdAt: now);
+
+      final rawSets = [
+        // Squat: max weight 100kg set 40 days ago; volume broken 5 days ago
+        {
+          'exercise_id': 'ex-old',
+          'workout_id': 'w-sq-1',
+          'start_time': now.subtract(const Duration(days: 40)).millisecondsSinceEpoch,
+          'weight': 100.0,
+          'reps': 5,
+          'is_warmup': 0,
+        },
+        {
+          'exercise_id': 'ex-old',
+          'workout_id': 'w-sq-2',
+          'start_time': now.subtract(const Duration(days: 5)).millisecondsSinceEpoch,
+          'weight': 90.0,
+          'reps': 10,
+          'is_warmup': 0,
+        },
+        // Deadlift: all records set 10 days ago
+        {
+          'exercise_id': 'ex-new',
+          'workout_id': 'w-dl-1',
+          'start_time': now.subtract(const Duration(days: 10)).millisecondsSinceEpoch,
+          'weight': 140.0,
+          'reps': 5,
+          'is_warmup': 0,
+        },
+      ];
+
+      final statuses = ProgressionCalculator.computeExerciseRecordStatuses(
+        exercises: [exOld, exNew],
+        rawSets: rawSets,
+      );
+
+      expect(statuses.length, 2);
+      // Squat has oldest unbroken record (40d ago vs 10d ago)
+      expect(statuses.first.exercise.id, 'ex-old');
+      expect(statuses.first.oldestMetric, 'weight');
+      expect(statuses.last.exercise.id, 'ex-new');
+    });
+
+    test('BackupSerializer normalizes legacy exercises without is_paused and toggleExercisePaused persists', () async {
+      final normalized = BackupSerializer.normalize({
+        'exercises': [
+          {'id': 'legacy-ex', 'name': 'Legacy Curl', 'created_at': 1700000000000},
+        ],
+        'workouts': [],
+        'workout_sets': [],
+      });
+      expect(normalized.exercises.first['is_paused'], 0);
+
+      final provider = WorkoutProvider();
+      final ex = await provider.addExercise('Paused Press', category: 'Chest');
+      expect(ex.isPaused, isFalse);
+
+      await provider.toggleExercisePaused(ex.id);
+      final reloaded = provider.exercises.firstWhere((e) => e.id == ex.id);
+      expect(reloaded.isPaused, isTrue);
+
+      await provider.toggleExercisePaused(ex.id);
+      final unpaused = provider.exercises.firstWhere((e) => e.id == ex.id);
+      expect(unpaused.isPaused, isFalse);
+    });
+
+    testWidgets('WorkoutHistoryCard renders PB count badge and broken PB details', (tester) async {
+      final now = DateTime(2026, 11, 20);
+      final ex = Exercise(id: 'ex-1', name: 'Leg Press', createdAt: now);
+      final workout = Workout(
+        id: 'w-card',
+        title: 'Leg Day',
+        startTime: now,
+        endTime: now.add(const Duration(minutes: 45)),
+        isCompleted: true,
+        sets: [
+          WorkoutSet(id: 's1', workoutId: 'w-card', exerciseId: 'ex-1', setOrder: 1, weight: 120, reps: 10, isCompleted: true, createdAt: now),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: WorkoutHistoryCard(
+              workout: workout,
+              unit: 'kg',
+              exercisesMap: {'ex-1': ex},
+              personalBests: const [
+                WorkoutPR(exerciseId: 'ex-1', exerciseName: 'Leg Press', metric: 'weight', value: 120, weight: 120, reps: 10),
+                WorkoutPR(exerciseId: 'ex-1', exerciseName: 'Leg Press', metric: 'volume', value: 1200, weight: 0, reps: 0),
+              ],
+              onTap: () {},
+              onRepeat: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('2 PBs'), findsOneWidget);
+      expect(find.textContaining('Leg Press:'), findsOneWidget);
+      expect(find.textContaining('Max Weight (120 kg)'), findsOneWidget);
+      expect(find.textContaining('Volume (1200 kg)'), findsOneWidget);
+    });
+
+    testWidgets('ExerciseProgressTab Next Targets shows longest unbroken records and supports pause/unpause', (tester) async {
+      final now = DateTime.now();
+      Exercise ex1 = Exercise(id: 'ex-1', name: 'Seated Leg Curl', category: 'Legs', createdAt: now);
+      final ex2 = Exercise(id: 'ex-2', name: 'Leg Extension', category: 'Legs', createdAt: now);
+
+      final progressList = [
+        ExerciseProgress(
+          exercise: ex1,
+          totalSessions: 2,
+          allTimeMaxWeight: 60,
+          allTimeMax1RM: 80,
+          firstSession: SessionBest(date: now.subtract(const Duration(days: 30)), weight: 55, reps: 10, estimated1RM: 73.3),
+          latestSession: SessionBest(date: now.subtract(const Duration(days: 5)), weight: 60, reps: 10, estimated1RM: 80),
+        ),
+        ExerciseProgress(
+          exercise: ex2,
+          totalSessions: 1,
+          allTimeMaxWeight: 70,
+          allTimeMax1RM: 93.3,
+          firstSession: SessionBest(date: now.subtract(const Duration(days: 2)), weight: 70, reps: 10, estimated1RM: 93.3),
+          latestSession: SessionBest(date: now.subtract(const Duration(days: 2)), weight: 70, reps: 10, estimated1RM: 93.3),
+        ),
+      ];
+
+      List<ExerciseRecordStatus> buildStatuses(bool ex1Paused) => [
+        ExerciseRecordStatus(
+          exercise: ex1.copyWith(isPaused: ex1Paused),
+          maxWeight: PRRecord(value: 60, weight: 60, reps: 10, date: now.subtract(const Duration(days: 30))),
+          maxSetVolume: PRRecord(value: 600, weight: 60, reps: 10, date: now.subtract(const Duration(days: 10))),
+          maxWorkoutVolume: PRRecord(value: 1800, weight: 0, reps: 0, date: now.subtract(const Duration(days: 5))),
+          oldestMetric: 'weight',
+          oldestRecord: PRRecord(value: 60, weight: 60, reps: 10, date: now.subtract(const Duration(days: 30))),
+        ),
+        ExerciseRecordStatus(
+          exercise: ex2,
+          maxWeight: PRRecord(value: 70, weight: 70, reps: 10, date: now.subtract(const Duration(days: 2))),
+          maxSetVolume: PRRecord(value: 700, weight: 70, reps: 10, date: now.subtract(const Duration(days: 2))),
+          maxWorkoutVolume: PRRecord(value: 2100, weight: 0, reps: 0, date: now.subtract(const Duration(days: 2))),
+          oldestMetric: 'weight',
+          oldestRecord: PRRecord(value: 70, weight: 70, reps: 10, date: now.subtract(const Duration(days: 2))),
+        ),
+      ];
+
+      bool isPaused = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) {
+                return ExerciseProgressTab(
+                  progressList: progressList,
+                  recordStatuses: buildStatuses(isPaused),
+                  unit: 'kg',
+                  totalWorkouts: 3,
+                  onTogglePause: (id) {
+                    if (id == 'ex-1') {
+                      setState(() => isPaused = !isPaused);
+                    }
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      // Switch to Next Targets view
+      await tester.tap(find.byKey(const ValueKey('progress_mode_next_targets')));
+      await tester.pumpAndSettle();
+
+      // Both active cards are visible initially
+      expect(find.byKey(const ValueKey('next_target_card_ex-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('next_target_card_ex-2')), findsOneWidget);
+      expect(find.text('Max Weight • 1mo ago'), findsOneWidget);
+
+      // Tap pause on ex-1
+      await tester.tap(find.byKey(const ValueKey('pause_toggle_ex-1')));
+      await tester.pumpAndSettle();
+
+      // ex-1 is hidden from active list and shown under Paused Exercises (1)
+      expect(find.byKey(const ValueKey('next_target_card_ex-1')), findsNothing);
+      expect(find.text('Paused Exercises (1)'), findsOneWidget);
+
+      // Expand Paused Exercises and unpause ex-1
+      await tester.tap(find.byKey(const ValueKey('toggle_paused_exercises_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('next_target_card_ex-1')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('pause_toggle_ex-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused Exercises (1)'), findsNothing);
+      expect(find.byKey(const ValueKey('next_target_card_ex-1')), findsOneWidget);
     });
   });
 }

@@ -1,5 +1,6 @@
 import '../models/exercise.dart';
 import '../models/exercise_progress.dart';
+import '../models/workout.dart';
 
 /// Aggregated stats for an exercise in a single workout session.
 class ExerciseWorkoutStats {
@@ -126,6 +127,71 @@ class ExercisePRTargets {
       }
     }
     return oldestMetric;
+  }
+}
+
+/// Represents a personal best broken during a specific workout session.
+class WorkoutPR {
+  final String exerciseId;
+  final String exerciseName;
+  final String metric; // 'weight' | 'volume' | 'set_volume'
+  final double value;
+  final double weight;
+  final int reps;
+
+  const WorkoutPR({
+    required this.exerciseId,
+    required this.exerciseName,
+    required this.metric,
+    required this.value,
+    required this.weight,
+    required this.reps,
+  });
+
+  String get metricLabel {
+    switch (metric) {
+      case 'weight':
+        return 'Max Weight';
+      case 'set_volume':
+        return 'Max Vol/Set';
+      case 'volume':
+        return 'Volume';
+      default:
+        return metric;
+    }
+  }
+}
+
+/// All-time record status for an exercise across the 3 core metrics,
+/// highlighting which record has remained unbroken the longest.
+class ExerciseRecordStatus {
+  final Exercise exercise;
+  final PRRecord maxWeight;
+  final PRRecord maxSetVolume;
+  final PRRecord maxWorkoutVolume;
+  final String oldestMetric; // 'weight' | 'set_volume' | 'volume'
+  final PRRecord oldestRecord;
+
+  const ExerciseRecordStatus({
+    required this.exercise,
+    required this.maxWeight,
+    required this.maxSetVolume,
+    required this.maxWorkoutVolume,
+    required this.oldestMetric,
+    required this.oldestRecord,
+  });
+
+  String get oldestMetricLabel {
+    switch (oldestMetric) {
+      case 'weight':
+        return 'Max Weight';
+      case 'set_volume':
+        return 'Max Vol/Set';
+      case 'volume':
+        return 'Volume';
+      default:
+        return oldestMetric;
+    }
   }
 }
 
@@ -464,5 +530,252 @@ class ProgressionCalculator {
       lastWorkoutVolume: lastWorkoutVolume,
       sixMonthMaxWorkoutVolume: sixMonthMaxWorkoutVolume,
     );
+  }
+
+  /// Computes which personal bests (strictly exceeding all prior sessions)
+  /// were broken in each workout. Returns a map keyed by workout ID.
+  static Map<String, List<WorkoutPR>> computeWorkoutPRs({
+    required List<Workout> workouts,
+    required Map<String, Exercise> exercisesMap,
+  }) {
+    if (workouts.isEmpty) return {};
+
+    // Process chronologically from oldest to newest
+    final sortedWorkouts = workouts.where((w) => w.isCompleted).toList()
+      ..sort((a, b) => a.startTime.compareTo(b.startTime));
+
+    final Map<String, double> bestWeight = {};
+    final Map<String, double> bestVolume = {};
+    final Map<String, double> bestSetVolume = {};
+    final Set<String> seenExercises = {};
+
+    final Map<String, List<WorkoutPR>> result = {};
+
+    for (final w in sortedWorkouts) {
+      final List<WorkoutPR> workoutPRs = [];
+
+      // Group completed non-warmup sets by exercise
+      final Map<String, List<dynamic>> byExercise = {};
+      for (final s in w.sets) {
+        if (!s.isCompleted || s.isWarmup) continue;
+        byExercise.putIfAbsent(s.exerciseId, () => []).add(s);
+      }
+
+      for (final entry in byExercise.entries) {
+        final exId = entry.key;
+        final sets = entry.value;
+        if (sets.isEmpty) continue;
+
+        final exName = exercisesMap[exId]?.name ?? 'Exercise';
+
+        double sessionMaxWeight = 0;
+        int sessionMaxWeightReps = 0;
+        double sessionTotalVolume = 0;
+        double sessionMaxSetVolume = 0;
+        double sessionMaxSetVolWeight = 0;
+        int sessionMaxSetVolReps = 0;
+
+        for (final s in sets) {
+          final double weight = s.weight;
+          final int reps = s.reps;
+          final setVol = weight * reps;
+          sessionTotalVolume += setVol;
+
+          if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
+            sessionMaxWeight = weight;
+            sessionMaxWeightReps = reps;
+          }
+          if (setVol > sessionMaxSetVolume) {
+            sessionMaxSetVolume = setVol;
+            sessionMaxSetVolWeight = weight;
+            sessionMaxSetVolReps = reps;
+          }
+        }
+
+        final hasPrior = seenExercises.contains(exId);
+        if (hasPrior) {
+          if (sessionMaxWeight > (bestWeight[exId] ?? 0)) {
+            workoutPRs.add(WorkoutPR(
+              exerciseId: exId,
+              exerciseName: exName,
+              metric: 'weight',
+              value: sessionMaxWeight,
+              weight: sessionMaxWeight,
+              reps: sessionMaxWeightReps,
+            ));
+          }
+          if (sessionTotalVolume > (bestVolume[exId] ?? 0)) {
+            workoutPRs.add(WorkoutPR(
+              exerciseId: exId,
+              exerciseName: exName,
+              metric: 'volume',
+              value: sessionTotalVolume,
+              weight: 0,
+              reps: 0,
+            ));
+          }
+          if (sessionMaxSetVolume > (bestSetVolume[exId] ?? 0)) {
+            workoutPRs.add(WorkoutPR(
+              exerciseId: exId,
+              exerciseName: exName,
+              metric: 'set_volume',
+              value: sessionMaxSetVolume,
+              weight: sessionMaxSetVolWeight,
+              reps: sessionMaxSetVolReps,
+            ));
+          }
+        }
+
+        // Update all-time bests
+        if (sessionMaxWeight > (bestWeight[exId] ?? 0)) {
+          bestWeight[exId] = sessionMaxWeight;
+        }
+        if (sessionTotalVolume > (bestVolume[exId] ?? 0)) {
+          bestVolume[exId] = sessionTotalVolume;
+        }
+        if (sessionMaxSetVolume > (bestSetVolume[exId] ?? 0)) {
+          bestSetVolume[exId] = sessionMaxSetVolume;
+        }
+        seenExercises.add(exId);
+      }
+
+      if (workoutPRs.isNotEmpty) {
+        result[w.id] = workoutPRs;
+      }
+    }
+
+    return result;
+  }
+
+  /// Computes all-time record statuses for all exercises that have completed history,
+  /// sorted by the oldest unbroken record first (longest time since a record was broken).
+  static List<ExerciseRecordStatus> computeExerciseRecordStatuses({
+    required List<Exercise> exercises,
+    required List<Map<String, dynamic>> rawSets,
+  }) {
+    if (rawSets.isEmpty || exercises.isEmpty) return [];
+
+    final Map<String, List<Map<String, dynamic>>> byExercise = {};
+    for (final r in rawSets) {
+      final exId = r['exercise_id'] as String?;
+      if (exId != null) {
+        byExercise.putIfAbsent(exId, () => []).add(r);
+      }
+    }
+
+    final exercisesMap = {for (var e in exercises) e.id: e};
+    final List<ExerciseRecordStatus> statuses = [];
+
+    for (final entry in byExercise.entries) {
+      final ex = exercisesMap[entry.key];
+      if (ex == null) continue;
+
+      // Group sets by workout_id
+      final Map<String, List<Map<String, dynamic>>> byWorkout = {};
+      for (final r in entry.value) {
+        final wId = r['workout_id'] as String?;
+        if (wId != null) {
+          byWorkout.putIfAbsent(wId, () => []).add(r);
+        }
+      }
+
+      // Sort workouts chronologically ascending (oldest to newest)
+      final workoutEntries = byWorkout.entries.toList()
+        ..sort((a, b) {
+          final tA = a.value.first['start_time'] as int? ?? 0;
+          final tB = b.value.first['start_time'] as int? ?? 0;
+          return tA.compareTo(tB);
+        });
+
+      PRRecord? maxWeight;
+      PRRecord? maxSetVolume;
+      PRRecord? maxWorkoutVolume;
+
+      for (final wEntry in workoutEntries) {
+        final sets = wEntry.value;
+        if (sets.isEmpty) continue;
+        final sessionDate = DateTime.fromMillisecondsSinceEpoch(sets.first['start_time'] as int);
+
+        double sessionMaxWeight = 0;
+        int sessionMaxWeightReps = 0;
+        double sessionMaxSetVolume = 0;
+        double sessionMaxSetVolWeight = 0;
+        int sessionMaxSetVolReps = 0;
+        double sessionTotalVolume = 0;
+
+        for (final s in sets) {
+          final isWarmup = (s['is_warmup'] as int? ?? 0) == 1;
+          if (isWarmup) continue;
+
+          final weight = (s['weight'] as num).toDouble();
+          final reps = s['reps'] as int;
+          final setVol = weight * reps;
+          sessionTotalVolume += setVol;
+
+          if (weight > sessionMaxWeight || (weight == sessionMaxWeight && reps > sessionMaxWeightReps)) {
+            sessionMaxWeight = weight;
+            sessionMaxWeightReps = reps;
+          }
+          if (setVol > sessionMaxSetVolume) {
+            sessionMaxSetVolume = setVol;
+            sessionMaxSetVolWeight = weight;
+            sessionMaxSetVolReps = reps;
+          }
+        }
+
+        if (sessionMaxWeight > 0 && (maxWeight == null || sessionMaxWeight > maxWeight.value)) {
+          maxWeight = PRRecord(
+            value: sessionMaxWeight,
+            weight: sessionMaxWeight,
+            reps: sessionMaxWeightReps,
+            date: sessionDate,
+          );
+        }
+        if (sessionMaxSetVolume > 0 && (maxSetVolume == null || sessionMaxSetVolume > maxSetVolume.value)) {
+          maxSetVolume = PRRecord(
+            value: sessionMaxSetVolume,
+            weight: sessionMaxSetVolWeight,
+            reps: sessionMaxSetVolReps,
+            date: sessionDate,
+          );
+        }
+        if (sessionTotalVolume > 0 && (maxWorkoutVolume == null || sessionTotalVolume > maxWorkoutVolume.value)) {
+          maxWorkoutVolume = PRRecord(
+            value: sessionTotalVolume,
+            weight: 0,
+            reps: 0,
+            date: sessionDate,
+          );
+        }
+      }
+
+      if (maxWeight == null || maxSetVolume == null || maxWorkoutVolume == null) continue;
+
+      // Determine which of the 3 records has the oldest date (unbroken the longest)
+      String oldestMetric = 'weight';
+      PRRecord oldestRecord = maxWeight;
+
+      if (maxSetVolume.date.isBefore(oldestRecord.date)) {
+        oldestMetric = 'set_volume';
+        oldestRecord = maxSetVolume;
+      }
+      if (maxWorkoutVolume.date.isBefore(oldestRecord.date)) {
+        oldestMetric = 'volume';
+        oldestRecord = maxWorkoutVolume;
+      }
+
+      statuses.add(ExerciseRecordStatus(
+        exercise: ex,
+        maxWeight: maxWeight,
+        maxSetVolume: maxSetVolume,
+        maxWorkoutVolume: maxWorkoutVolume,
+        oldestMetric: oldestMetric,
+        oldestRecord: oldestRecord,
+      ));
+    }
+
+    // Sort ascending by oldestRecord.date (longest unbroken at top)
+    statuses.sort((a, b) => a.oldestRecord.date.compareTo(b.oldestRecord.date));
+    return statuses;
   }
 }

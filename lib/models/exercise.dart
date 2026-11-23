@@ -6,6 +6,7 @@ class Exercise {
   final String? notes;
   final DateTime createdAt;
   final bool isArchived;
+  final bool isPaused;
 
   Exercise({
     required this.id,
@@ -15,6 +16,7 @@ class Exercise {
     this.notes,
     required this.createdAt,
     this.isArchived = false,
+    this.isPaused = false,
   });
 
   Exercise copyWith({
@@ -25,6 +27,7 @@ class Exercise {
     String? notes,
     DateTime? createdAt,
     bool? isArchived,
+    bool? isPaused,
   }) {
     return Exercise(
       id: id ?? this.id,
@@ -34,6 +37,7 @@ class Exercise {
       notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       isArchived: isArchived ?? this.isArchived,
+      isPaused: isPaused ?? this.isPaused,
     );
   }
 
@@ -46,6 +50,7 @@ class Exercise {
       'notes': notes,
       'created_at': createdAt.millisecondsSinceEpoch,
       'is_archived': isArchived ? 1 : 0,
+      'is_paused': isPaused ? 1 : 0,
     };
   }
 
@@ -58,6 +63,7 @@ class Exercise {
       notes: map['notes'] as String?,
       createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
       isArchived: (map['is_archived'] as int? ?? 0) == 1,
+      isPaused: (map['is_paused'] as int? ?? 0) == 1,
     );
   }
 

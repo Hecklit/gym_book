@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../domain/progression_calculator.dart';
 import '../models/exercise.dart';
 import '../models/workout.dart';
 import '../theme/app_theme.dart';
@@ -9,6 +10,7 @@ class WorkoutHistoryCard extends StatelessWidget {
   final Workout workout;
   final String unit;
   final Map<String, Exercise> exercisesMap;
+  final List<WorkoutPR> personalBests;
   final VoidCallback onTap;
   final VoidCallback onRepeat;
 
@@ -17,9 +19,12 @@ class WorkoutHistoryCard extends StatelessWidget {
     required this.workout,
     required this.unit,
     required this.exercisesMap,
+    this.personalBests = const [],
     required this.onTap,
     required this.onRepeat,
   });
+
+  String _formatVal(double val) => val % 1 == 0 ? val.toInt().toString() : val.toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +115,33 @@ class WorkoutHistoryCard extends StatelessWidget {
                     '${workout.totalVolume.toStringAsFixed(1)} $unit',
                     style: const TextStyle(fontSize: 12, color: AppTheme.accentGreen, fontWeight: FontWeight.bold),
                   ),
+                  if (personalBests.isNotEmpty) ...[
+                    const SizedBox(width: 12),
+                    Container(
+                      key: ValueKey('workout_pb_badge_${workout.id}'),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.amber.withValues(alpha: 0.5), width: 0.8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.emoji_events, size: 12, color: Colors.amber),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${personalBests.length} ${personalBests.length == 1 ? 'PB' : 'PBs'}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.amber,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
               if (uniqueExercises.isNotEmpty) ...[
@@ -132,9 +164,70 @@ class WorkoutHistoryCard extends StatelessWidget {
                   }).toList(),
                 ),
               ],
+              if (personalBests.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _buildPersonalBestsSection(),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPersonalBestsSection() {
+    // Group PBs by exercise name preserving order
+    final Map<String, List<WorkoutPR>> grouped = {};
+    for (final pr in personalBests) {
+      grouped.putIfAbsent(pr.exerciseName, () => []).add(pr);
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.amber.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: grouped.entries.map((entry) {
+          final metricsText = entry.value.map((pr) {
+            return '${pr.metricLabel} (${_formatVal(pr.value)} $unit)';
+          }).join(', ');
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 1.5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.emoji_events_outlined, size: 12, color: Colors.amber),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary),
+                      children: [
+                        TextSpan(
+                          text: '${entry.key}: ',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
+                        ),
+                        TextSpan(
+                          text: metricsText,
+                          style: const TextStyle(color: Colors.amber),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
       ),
     );
   }

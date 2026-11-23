@@ -41,13 +41,15 @@ class WorkoutHistoryScreen extends StatelessWidget {
         body: TabBarView(
           children: [
             // TAB 1: WORKOUTS TIMELINE
-            _buildWorkoutsTab(context, workouts, unit, exercisesMap),
+            _buildWorkoutsTab(context, provider, workouts, unit, exercisesMap),
 
             // TAB 2: EXERCISE PROGRESS & STATISTICS
             ExerciseProgressTab(
               progressList: progressList,
+              recordStatuses: provider.exerciseRecordStatuses,
               unit: unit,
               totalWorkouts: workouts.length,
+              onTogglePause: (exerciseId) => provider.toggleExercisePaused(exerciseId),
             ),
           ],
         ),
@@ -57,6 +59,7 @@ class WorkoutHistoryScreen extends StatelessWidget {
 
   Widget _buildWorkoutsTab(
     BuildContext context,
+    WorkoutProvider provider,
     List<Workout> workouts,
     String unit,
     Map<String, Exercise> exercisesMap,
@@ -96,6 +99,7 @@ class WorkoutHistoryScreen extends StatelessWidget {
           workout: workout,
           unit: unit,
           exercisesMap: exercisesMap,
+          personalBests: provider.getPRsForWorkout(workout.id),
           onTap: () {
             Navigator.push(
               context,
