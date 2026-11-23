@@ -7,7 +7,7 @@ A fast, privacy-focused, offline-first gym workout logger built with Flutter. De
 ## ✨ Features
 
 ### ⏱️ Live Workout Tracking & Floating Dock
-- **Minimalist & Fast**: Minimal taps required during training with clear visual hierarchy.
+- **Minimalist & Fast**: Minimal taps required during training with clear visual hierarchy, plus 1-tap **Next Targets** quick-add on empty workouts and **Multi-Add** in the exercise picker.
 - **Persistent Floating Dock**: Freely browse exercises, analytics, and workout history while a session is active; tap the floating dock at any time to return to the active workout without losing progress.
 - **🔒 Read-Only / Lock Mode**: Lock individual exercise cards with a single tap during active workouts to prevent accidental edits to weights, reps, checkmarks, notes, sets, or reordering.
 - **Micro-Steppers**: Instant increment/decrement stepper buttons (`+2.5` / `-2.5` kg, `+1` / `-1` rep) with integrated manual typing.

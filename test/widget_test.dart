@@ -16,9 +16,11 @@ import 'package:gym_book/widgets/set_note_dialog.dart';
 import 'package:gym_book/widgets/workout_calendar_widget.dart';
 import 'package:gym_book/widgets/workout_focus_selector.dart';
 import 'package:gym_book/domain/progression_calculator.dart';
+import 'package:gym_book/screens/active_workout_screen.dart';
 import 'package:gym_book/screens/exercise_detail_screen.dart';
 import 'package:gym_book/screens/workout_history_screen.dart';
 import 'package:gym_book/services/backup_serializer.dart';
+import 'package:gym_book/widgets/exercise_picker_modal.dart';
 import 'package:gym_book/widgets/exercise_progress_tab.dart';
 import 'package:gym_book/widgets/workout_history_card.dart';
 import 'package:provider/provider.dart';
@@ -1655,6 +1657,149 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Paused Exercises (1)'), findsNothing);
       expect(find.byKey(const ValueKey('next_target_card_ex-1')), findsOneWidget);
+    });
+
+    testWidgets('ActiveWorkoutScreen empty state shows Next Targets and 1-tap adds exercise', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final provider = WorkoutProvider();
+      final ex1 = await provider.addExercise('Neglected Row', category: 'Back');
+      final ex2 = await provider.addExercise('Paused Fly', category: 'Chest');
+      await provider.setExercisePaused(ex2.id, true);
+
+      // Log a completed workout 400 days ago for both exercises so Neglected Row is #1 at top
+      final pastDate = DateTime.now().subtract(const Duration(days: 400));
+      await DBHelper.instance.insertWorkout(
+        Workout(
+          id: 'w-neglected-1',
+          title: 'Past Back',
+          startTime: pastDate,
+          endTime: pastDate.add(const Duration(minutes: 40)),
+          isCompleted: true,
+          sets: [
+            WorkoutSet(
+              id: 's-neg-1',
+              workoutId: 'w-neglected-1',
+              exerciseId: ex1.id,
+              setOrder: 1,
+              weight: 50,
+              reps: 10,
+              isCompleted: true,
+              createdAt: pastDate,
+            ),
+            WorkoutSet(
+              id: 's-neg-2',
+              workoutId: 'w-neglected-1',
+              exerciseId: ex2.id,
+              setOrder: 1,
+              weight: 30,
+              reps: 12,
+              isCompleted: true,
+              createdAt: pastDate,
+            ),
+          ],
+        ),
+      );
+      await provider.loadWorkouts();
+      await provider.startWorkout(title: 'Empty Gym Session');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ChangeNotifierProvider<WorkoutProvider>.value(
+            value: provider,
+            child: const ActiveWorkoutScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Should show Next Targets section with Neglected Row (active) and NOT Paused Fly
+      expect(find.text('NEXT TARGETS TO BEAT'), findsOneWidget);
+      expect(find.byKey(ValueKey('empty_workout_target_${ex1.id}')), findsOneWidget);
+      expect(find.byKey(ValueKey('empty_workout_target_${ex2.id}')), findsNothing);
+
+      // 1-tap add Neglected Row
+      await tester.tap(find.byKey(ValueKey('quick_add_target_${ex1.id}')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(provider.activeExercises.any((e) => e.id == ex1.id), isTrue);
+      expect(provider.activeWorkout!.sets.where((s) => s.exerciseId == ex1.id).length, 1);
+
+      provider.cancelWorkout();
+    });
+
+    testWidgets('ExercisePickerModal shows Next Targets badges and supports Multi-Add', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final provider = WorkoutProvider();
+      final exA = await provider.addExercise('Alpha Curl', category: 'Arms');
+      final exZ = await provider.addExercise('Zeta Squat', category: 'Legs');
+
+      final pastDate = DateTime.now().subtract(const Duration(days: 400));
+      await DBHelper.instance.insertWorkout(
+        Workout(
+          id: 'w-picker-1',
+          title: 'Past Legs',
+          startTime: pastDate,
+          endTime: pastDate.add(const Duration(minutes: 40)),
+          isCompleted: true,
+          sets: [
+            WorkoutSet(
+              id: 's-pick-1',
+              workoutId: 'w-picker-1',
+              exerciseId: exZ.id,
+              setOrder: 1,
+              weight: 100,
+              reps: 8,
+              isCompleted: true,
+              createdAt: pastDate,
+            ),
+          ],
+        ),
+      );
+      await provider.loadWorkouts();
+
+      final addedIds = <String>[];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider<WorkoutProvider>.value(
+              value: provider,
+              child: ExercisePickerModal(
+                alreadySelectedExerciseIds: const [],
+                onExerciseSelected: (ex) => addedIds.add(ex.id),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Zeta Squat has an unbroken record badge at the top of Next Targets
+      expect(find.text('Max Weight • 1y ago'), findsWidgets);
+
+      // Enable Multi-Add mode and tap both exercises
+      await tester.tap(find.byKey(const ValueKey('picker_multi_add_chip')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Zeta Squat'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Alpha Curl');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alpha Curl').last);
+      await tester.pumpAndSettle();
+
+      expect(addedIds, [exZ.id, exA.id]);
+      expect(find.byKey(const ValueKey('picker_done_button')), findsOneWidget);
     });
   });
 }

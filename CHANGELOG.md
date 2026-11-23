@@ -5,6 +5,15 @@ All notable changes to GymBook will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.18] - 2026-11-23
+### Added
+- **Empty Workout "Next Targets to Beat" Quick-Add**:
+  - Starting an empty workout now displays your non-paused **Next Targets** (exercises with the longest unbroken records) right on the screen with 1-tap `+` addition.
+- **Exercise Picker Next Targets & Multi-Add**:
+  - Upgraded `ExercisePickerModal` to display each exercise's longest unbroken record (`⏳ Metric • Age`), sort by **Next Targets** vs **All (A–Z)**, and support **Multi-Add** mode for rapidly building a workout in one session.
+
+---
+
 ## [1.0.17] - 2026-11-23
 ### Added
 - **Workout History Personal Best (PB) Breakdown**:

@@ -236,26 +236,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
           ),
           Expanded(
             child: activeExercises.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.fitness_center_outlined, size: 64, color: AppTheme.textMuted),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'No exercises in this workout yet',
-                          style: TextStyle(color: AppTheme.textSecondary, fontSize: 16),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          key: const ValueKey('add_first_exercise_button'),
-                          onPressed: () => _showAddExerciseModal(context),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Add First Exercise'),
-                        ),
-                      ],
-                    ),
-                  )
+                ? _buildEmptyWorkoutView(context, provider)
                 : ListView(
                     padding: const EdgeInsets.only(bottom: 80),
                     children: [
@@ -293,6 +274,134 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
           const RestTimerBanner(),
         ],
       ),
+    );
+  }
+
+  Widget _buildEmptyWorkoutView(BuildContext context, WorkoutProvider provider) {
+    final nextTargets = provider.exerciseRecordStatuses.where((s) => !s.exercise.isPaused).toList();
+
+    if (nextTargets.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.fitness_center_outlined, size: 64, color: AppTheme.textMuted),
+            const SizedBox(height: 16),
+            const Text(
+              'No exercises in this workout yet',
+              style: TextStyle(color: AppTheme.textSecondary, fontSize: 16),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              key: const ValueKey('add_first_exercise_button'),
+              onPressed: () => _showAddExerciseModal(context),
+              icon: const Icon(Icons.add),
+              label: const Text('Add First Exercise'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceBg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.cardBorder),
+          ),
+          child: Column(
+            children: [
+              const Icon(Icons.fitness_center_outlined, size: 40, color: AppTheme.textMuted),
+              const SizedBox(height: 8),
+              const Text(
+                'No exercises in this workout yet',
+                style: TextStyle(color: AppTheme.textSecondary, fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  key: const ValueKey('add_first_exercise_button'),
+                  onPressed: () => _showAddExerciseModal(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add First Exercise'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const Row(
+          children: [
+            Icon(Icons.hourglass_bottom, size: 15, color: AppTheme.accentOrange),
+            SizedBox(width: 6),
+            Text(
+              'NEXT TARGETS TO BEAT',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: AppTheme.accentOrange,
+                letterSpacing: 0.7,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Exercises with the longest unbroken records — tap + to start with one',
+          style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
+        ),
+        const SizedBox(height: 10),
+        ...nextTargets.map((status) {
+          final ex = status.exercise;
+          return Card(
+            key: ValueKey('empty_workout_target_${ex.id}'),
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Row(
+                  children: [
+                    const Icon(Icons.hourglass_bottom, size: 12, color: AppTheme.accentOrange),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${status.oldestMetricLabel} • ${status.oldestRecord.formattedAge()}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.accentOrange,
+                      ),
+                    ),
+                    if (ex.category != null) ...[
+                      const Text(' • ', style: TextStyle(color: AppTheme.textMuted, fontSize: 11)),
+                      Flexible(
+                        child: Text(
+                          ex.category!,
+                          style: const TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              trailing: IconButton(
+                key: ValueKey('quick_add_target_${ex.id}'),
+                icon: const Icon(Icons.add_circle, color: AppTheme.accentGreen, size: 28),
+                tooltip: 'Add to workout',
+                onPressed: () => provider.addExerciseToActiveWorkout(ex),
+              ),
+              onTap: () => provider.addExerciseToActiveWorkout(ex),
+            ),
+          );
+        }),
+      ],
     );
   }
 }
