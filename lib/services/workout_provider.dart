@@ -64,6 +64,12 @@ class WorkoutProvider extends ChangeNotifier {
   Map<String, ExercisePRTargets> get prTargetsCache => _prTargetsCache;
   ExercisePRTargets? getPRTargets(String exerciseId) => _prTargetsCache[exerciseId];
 
+  // Exercise Preset Sets cache: exerciseId -> {'last'|'weight'|'set_volume'|'volume' -> List<WorkoutSet>}
+  final Map<String, Map<String, List<WorkoutSet>>> _exercisePresetsCache = {};
+  final Map<String, String> _selectedPresetCache = {};
+  Map<String, List<WorkoutSet>>? getExercisePresets(String exerciseId) => _exercisePresetsCache[exerciseId];
+  String getSelectedPreset(String exerciseId) => _selectedPresetCache[exerciseId] ?? 'last';
+
   // Read-only / Locked exercises in active workout
   final Set<String> _readOnlyExerciseIds = {};
   Set<String> get readOnlyExerciseIds => _readOnlyExerciseIds;
@@ -351,6 +357,8 @@ class WorkoutProvider extends ChangeNotifier {
     _activeExercises = [];
     _previousSetsCache.clear();
     _prTargetsCache.clear();
+    _exercisePresetsCache.clear();
+    _selectedPresetCache.clear();
     _readOnlyExerciseIds.clear();
     notifyListeners();
   }
@@ -407,6 +415,8 @@ class WorkoutProvider extends ChangeNotifier {
     // 3. Cache previous sets and PR targets for direct reference and glance
     _previousSetsCache.clear();
     _prTargetsCache.clear();
+    _exercisePresetsCache.clear();
+    _selectedPresetCache.clear();
     for (final ex in copiedExercises) {
       final prevSets = previousWorkout.sets.where((s) => s.exerciseId == ex.id).toList();
       _previousSetsCache[ex.id] = prevSets;
@@ -415,6 +425,12 @@ class WorkoutProvider extends ChangeNotifier {
         excludeWorkoutId: newWorkoutId,
       );
       _prTargetsCache[ex.id] = prTargets;
+      final presets = await _dbHelper.getPresetSetsForExercise(
+        ex.id,
+        excludeWorkoutId: newWorkoutId,
+      );
+      _exercisePresetsCache[ex.id] = presets;
+      _selectedPresetCache[ex.id] = 'last';
     }
 
     _activeExercises = copiedExercises;
@@ -447,6 +463,13 @@ class WorkoutProvider extends ChangeNotifier {
         excludeWorkoutId: _activeWorkout!.id,
       );
       _prTargetsCache[exercise.id] = prTargets;
+
+      final presets = await _dbHelper.getPresetSetsForExercise(
+        exercise.id,
+        excludeWorkoutId: _activeWorkout!.id,
+      );
+      _exercisePresetsCache[exercise.id] = presets;
+      _selectedPresetCache[exercise.id] = 'last';
 
       if (prevSets.isNotEmpty) {
         // Pre-populate with all sets and reps from the last session (uncompleted)
@@ -481,6 +504,53 @@ class WorkoutProvider extends ChangeNotifier {
       }
       notifyListeners();
     }
+  }
+
+  /// Replaces the active workout sets for [exerciseId] with the sets from [presetKey]
+  /// ('last', 'weight', 'set_volume', or 'volume'), resetting completion to false.
+  void applyExercisePreset(String exerciseId, String presetKey) {
+    if (_activeWorkout == null) return;
+    final presetSets = _exercisePresetsCache[exerciseId]?[presetKey];
+    if (presetSets == null || presetSets.isEmpty) return;
+
+    _selectedPresetCache[exerciseId] = presetKey;
+
+    final now = DateTime.now();
+    int order = 1;
+    final clonedSets = presetSets.map((s) {
+      return WorkoutSet(
+        id: _uuid.v4(),
+        workoutId: _activeWorkout!.id,
+        exerciseId: exerciseId,
+        setOrder: order++,
+        weight: s.weight,
+        reps: s.reps,
+        isWarmup: s.isWarmup,
+        isCompleted: false,
+        note: s.note,
+        rpe: s.rpe,
+        createdAt: now,
+      );
+    }).toList();
+
+    final updatedSets = <WorkoutSet>[];
+    bool inserted = false;
+    for (final s in _activeWorkout!.sets) {
+      if (s.exerciseId == exerciseId) {
+        if (!inserted) {
+          updatedSets.addAll(clonedSets);
+          inserted = true;
+        }
+      } else {
+        updatedSets.add(s);
+      }
+    }
+    if (!inserted) {
+      updatedSets.addAll(clonedSets);
+    }
+
+    _activeWorkout = _activeWorkout!.copyWith(sets: updatedSets);
+    notifyListeners();
   }
 
   void removeExerciseFromActiveWorkout(String exerciseId) {
@@ -656,6 +726,8 @@ class WorkoutProvider extends ChangeNotifier {
     _activeExercises = [];
     _previousSetsCache.clear();
     _prTargetsCache.clear();
+    _exercisePresetsCache.clear();
+    _selectedPresetCache.clear();
     _readOnlyExerciseIds.clear();
     stopRestTimer();
     notifyListeners();
@@ -666,6 +738,8 @@ class WorkoutProvider extends ChangeNotifier {
     _activeExercises = [];
     _previousSetsCache.clear();
     _prTargetsCache.clear();
+    _exercisePresetsCache.clear();
+    _selectedPresetCache.clear();
     _readOnlyExerciseIds.clear();
     stopRestTimer();
     notifyListeners();

@@ -5,6 +5,14 @@ All notable changes to GymBook will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.19] - 2026-11-23
+### Added
+- **Record-Targeted Workout Presets (`Last`, `Volume`, `Max Weight`, `Max Vol/Set`)**:
+  - Added quick preset chips directly on each active `ExerciseCardWidget` to switch between **Last** session and the exact historical workout that set/broke your **Volume**, **Max Weight**, or **Max Vol/Set** record.
+  - Highlights the preset matching your longest-unbroken record (`⏳`) and pre-fills all sets, weights, reps, warmup flags, and notes from that record-breaking session (with a safety confirmation if you have already completed sets).
+
+---
+
 ## [1.0.18] - 2026-11-23
 ### Added
 - **Empty Workout "Next Targets to Beat" Quick-Add**:

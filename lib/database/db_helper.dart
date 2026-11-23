@@ -390,6 +390,106 @@ class DBHelper {
         .toList();
   }
 
+  /// Gets preset set lists for an exercise:
+  /// - 'last': most recent completed workout
+  /// - 'weight': workout that set/broke the all-time Max Weight record
+  /// - 'set_volume': workout that set/broke the all-time Max Vol/Set record
+  /// - 'volume': workout that set/broke the all-time Volume record
+  Future<Map<String, List<WorkoutSet>>> getPresetSetsForExercise(
+    String exerciseId, {
+    String? excludeWorkoutId,
+  }) async {
+    final db = await database;
+    String query = '''
+      SELECT ws.*, w.start_time FROM workout_sets ws
+      INNER JOIN workouts w ON ws.workout_id = w.id
+      WHERE ws.exercise_id = ? AND w.is_completed = 1 AND ws.is_completed = 1
+    ''';
+    final List<dynamic> args = [exerciseId];
+    if (excludeWorkoutId != null) {
+      query += ' AND w.id != ?';
+      args.add(excludeWorkoutId);
+    }
+    query += ' ORDER BY w.start_time ASC, ws.set_order ASC';
+
+    final rows = await db.rawQuery(query, args);
+    if (rows.isEmpty) return {};
+
+    // Group rows by workout_id in chronological ascending order
+    final Map<String, List<Map<String, dynamic>>> byWorkout = {};
+    final List<String> workoutOrder = [];
+    for (final r in rows) {
+      final wId = r['workout_id'] as String;
+      if (!byWorkout.containsKey(wId)) {
+        workoutOrder.add(wId);
+        byWorkout[wId] = [];
+      }
+      byWorkout[wId]!.add(r);
+    }
+
+    String? bestWeightWorkoutId;
+    double bestWeight = -1;
+
+    String? bestSetVolWorkoutId;
+    double bestSetVol = -1;
+
+    String? bestVolWorkoutId;
+    double bestVol = -1;
+
+    for (final wId in workoutOrder) {
+      final wRows = byWorkout[wId]!;
+      double sessionMaxWeight = 0;
+      double sessionMaxSetVol = 0;
+      double sessionTotalVol = 0;
+      bool hasNonWarmup = false;
+
+      for (final r in wRows) {
+        final isWarmup = (r['is_warmup'] as int? ?? 0) == 1;
+        if (isWarmup) continue;
+        hasNonWarmup = true;
+        final w = (r['weight'] as num).toDouble();
+        final reps = r['reps'] as int;
+        final setVol = w * reps;
+        sessionTotalVol += setVol;
+        if (w > sessionMaxWeight) sessionMaxWeight = w;
+        if (setVol > sessionMaxSetVol) sessionMaxSetVol = setVol;
+      }
+
+      if (!hasNonWarmup) continue;
+
+      if (sessionMaxWeight > bestWeight) {
+        bestWeight = sessionMaxWeight;
+        bestWeightWorkoutId = wId;
+      }
+      if (sessionMaxSetVol > bestSetVol) {
+        bestSetVol = sessionMaxSetVol;
+        bestSetVolWorkoutId = wId;
+      }
+      if (sessionTotalVol > bestVol) {
+        bestVol = sessionTotalVol;
+        bestVolWorkoutId = wId;
+      }
+    }
+
+    final lastWorkoutId = workoutOrder.last;
+    List<WorkoutSet> mapSets(String wId) =>
+        byWorkout[wId]!.map((r) => WorkoutSet.fromMap(r)).toList();
+
+    final Map<String, List<WorkoutSet>> presets = {
+      'last': mapSets(lastWorkoutId),
+    };
+    if (bestWeightWorkoutId != null) {
+      presets['weight'] = mapSets(bestWeightWorkoutId);
+    }
+    if (bestSetVolWorkoutId != null) {
+      presets['set_volume'] = mapSets(bestSetVolWorkoutId);
+    }
+    if (bestVolWorkoutId != null) {
+      presets['volume'] = mapSets(bestVolWorkoutId);
+    }
+    return presets;
+  }
+
   /// History of an exercise over time (for progression charts)
   Future<List<Map<String, dynamic>>> getExerciseHistory(String exerciseId) async {
     final db = await database;

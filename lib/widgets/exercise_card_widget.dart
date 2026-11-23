@@ -31,6 +31,8 @@ class ExerciseCardWidget extends StatelessWidget {
     final isReadOnly = provider.isExerciseReadOnly(exercise.id);
 
     final activeTargets = prTargets ?? provider.getPRTargets(exercise.id);
+    final presets = provider.getExercisePresets(exercise.id);
+    final selectedPreset = provider.getSelectedPreset(exercise.id);
 
     final currentVolume = sets.fold<double>(0.0, (sum, s) => sum + (s.weight * s.reps));
     final previousVolume = previousSets != null && previousSets!.isNotEmpty
@@ -218,6 +220,11 @@ class ExerciseCardWidget extends StatelessWidget {
             ),
 
 
+
+            if (presets != null && presets.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              _buildPresetSelector(context, provider, presets, selectedPreset, activeTargets, isReadOnly),
+            ],
 
             const SizedBox(height: 12),
 
@@ -617,6 +624,114 @@ class ExerciseCardWidget extends StatelessWidget {
             provider.restoreSet(set, atIndex: originalIndex >= 0 ? originalIndex : null);
           },
         ),
+      ),
+    );
+  }
+
+  Widget _buildPresetSelector(
+    BuildContext context,
+    WorkoutProvider provider,
+    Map<String, List<WorkoutSet>> presets,
+    String selectedPreset,
+    ExercisePRTargets? activeTargets,
+    bool isReadOnly,
+  ) {
+    final options = <({String key, String label})>[
+      if (presets.containsKey('last')) (key: 'last', label: 'Last'),
+      if (presets.containsKey('volume')) (key: 'volume', label: 'Volume'),
+      if (presets.containsKey('weight')) (key: 'weight', label: 'Max Weight'),
+      if (presets.containsKey('set_volume')) (key: 'set_volume', label: 'Max Vol/Set'),
+    ];
+
+    if (options.isEmpty) return const SizedBox.shrink();
+    final oldestMetric = activeTargets?.oldestPRMetric;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: options.map((opt) {
+          final isSelected = selectedPreset == opt.key;
+          final isOldestTarget = oldestMetric == opt.key;
+          final activeColor = isOldestTarget ? AppTheme.accentOrange : AppTheme.accentGreen;
+
+          return Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: InkWell(
+              key: ValueKey('preset_chip_${exercise.id}_${opt.key}'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: isReadOnly || isSelected
+                  ? null
+                  : () async {
+                      final hasCompleted = sets.any((s) => s.isCompleted);
+                      if (hasCompleted) {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            backgroundColor: AppTheme.surfaceBg,
+                            title: Text('Switch to ${opt.label} preset?'),
+                            content: const Text(
+                              'This will replace your current sets for this exercise with the sets from that record-breaking workout.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                              ElevatedButton(
+                                onPressed: () => Navigator.pop(ctx, true),
+                                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentGreen),
+                                child: const Text('Switch'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed != true) return;
+                      }
+                      provider.applyExercisePreset(exercise.id, opt.key);
+                    },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? activeColor.withValues(alpha: 0.16)
+                      : AppTheme.surfaceBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isSelected
+                        ? activeColor
+                        : (isOldestTarget
+                            ? AppTheme.accentOrange.withValues(alpha: 0.45)
+                            : AppTheme.cardBorder),
+                    width: isSelected ? 1.2 : 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isOldestTarget) ...[
+                      Icon(
+                        Icons.hourglass_bottom,
+                        size: 11,
+                        color: isSelected ? activeColor : AppTheme.accentOrange,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    Text(
+                      opt.label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                        color: isSelected
+                            ? activeColor
+                            : (isOldestTarget ? AppTheme.accentOrange : AppTheme.textSecondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }

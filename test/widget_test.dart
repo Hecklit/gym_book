@@ -1801,6 +1801,109 @@ void main() {
       expect(addedIds, [exZ.id, exA.id]);
       expect(find.byKey(const ValueKey('picker_done_button')), findsOneWidget);
     });
+
+    testWidgets('ExerciseCardWidget preset chips switch sets between Last, Volume, Max Weight, and Max Vol/Set', (tester) async {
+      final provider = WorkoutProvider();
+      final ex = await provider.addExercise('Preset Bench ${DateTime.now().microsecondsSinceEpoch}', category: 'Chest');
+      final now = DateTime.now();
+
+      // Workout 1 (30d ago): High Volume (3x10 @ 60kg = 1800kg)
+      await DBHelper.instance.insertWorkout(
+        Workout(
+          id: 'w-preset-vol-${ex.id}',
+          title: 'Volume Day',
+          startTime: now.subtract(const Duration(days: 30)),
+          endTime: now.subtract(const Duration(days: 30)).add(const Duration(minutes: 40)),
+          isCompleted: true,
+          sets: [
+            WorkoutSet(id: 'sv1-${ex.id}', workoutId: 'w-preset-vol-${ex.id}', exerciseId: ex.id, setOrder: 1, weight: 60, reps: 10, isCompleted: true, createdAt: now),
+            WorkoutSet(id: 'sv2-${ex.id}', workoutId: 'w-preset-vol-${ex.id}', exerciseId: ex.id, setOrder: 2, weight: 60, reps: 10, isCompleted: true, createdAt: now),
+            WorkoutSet(id: 'sv3-${ex.id}', workoutId: 'w-preset-vol-${ex.id}', exerciseId: ex.id, setOrder: 3, weight: 60, reps: 10, isCompleted: true, createdAt: now),
+          ],
+        ),
+      );
+
+      // Workout 2 (15d ago): Max Weight & Max Vol/Set (1x5 @ 100kg = 500kg vol, 100kg max weight) - wait let's make set vol 700 (7x100)
+      await DBHelper.instance.insertWorkout(
+        Workout(
+          id: 'w-preset-wt-${ex.id}',
+          title: 'Heavy Day',
+          startTime: now.subtract(const Duration(days: 15)),
+          endTime: now.subtract(const Duration(days: 15)).add(const Duration(minutes: 40)),
+          isCompleted: true,
+          sets: [
+            WorkoutSet(id: 'sw1-${ex.id}', workoutId: 'w-preset-wt-${ex.id}', exerciseId: ex.id, setOrder: 1, weight: 100, reps: 7, isCompleted: true, note: 'Heavy PR', createdAt: now),
+          ],
+        ),
+      );
+
+      // Workout 3 (2d ago): Last Session (2x8 @ 70kg = 1120kg)
+      await DBHelper.instance.insertWorkout(
+        Workout(
+          id: 'w-preset-last-${ex.id}',
+          title: 'Light Day',
+          startTime: now.subtract(const Duration(days: 2)),
+          endTime: now.subtract(const Duration(days: 2)).add(const Duration(minutes: 40)),
+          isCompleted: true,
+          sets: [
+            WorkoutSet(id: 'sl1-${ex.id}', workoutId: 'w-preset-last-${ex.id}', exerciseId: ex.id, setOrder: 1, weight: 70, reps: 8, isCompleted: true, createdAt: now),
+            WorkoutSet(id: 'sl2-${ex.id}', workoutId: 'w-preset-last-${ex.id}', exerciseId: ex.id, setOrder: 2, weight: 70, reps: 8, isCompleted: true, createdAt: now),
+          ],
+        ),
+      );
+
+      await provider.startWorkout(title: 'Preset Session');
+      await provider.addExerciseToActiveWorkout(ex);
+
+      // Default is 'last' (2 sets @ 70kg)
+      expect(provider.getSelectedPreset(ex.id), 'last');
+      expect(provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).length, 2);
+      expect(provider.activeWorkout!.sets.firstWhere((s) => s.exerciseId == ex.id).weight, 70);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ChangeNotifierProvider<WorkoutProvider>.value(
+              value: provider,
+              child: Consumer<WorkoutProvider>(
+                builder: (context, prov, _) {
+                  final sets = prov.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+                  return SingleChildScrollView(
+                    child: ExerciseCardWidget(
+                      exercise: ex,
+                      sets: sets,
+                      previousSets: prov.previousSetsCache[ex.id],
+                      prTargets: prov.prTargetsCache[ex.id],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap 'Volume' preset -> 3 sets @ 60kg
+      await tester.tap(find.byKey(ValueKey('preset_chip_${ex.id}_volume')));
+      await tester.pumpAndSettle();
+      expect(provider.getSelectedPreset(ex.id), 'volume');
+      var activeExSets = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+      expect(activeExSets.length, 3);
+      expect(activeExSets.first.weight, 60);
+
+      // Tap 'Max Weight' preset -> 1 set @ 100kg x 7
+      await tester.tap(find.byKey(ValueKey('preset_chip_${ex.id}_weight')));
+      await tester.pumpAndSettle();
+      expect(provider.getSelectedPreset(ex.id), 'weight');
+      activeExSets = provider.activeWorkout!.sets.where((s) => s.exerciseId == ex.id).toList();
+      expect(activeExSets.length, 1);
+      expect(activeExSets.first.weight, 100);
+      expect(activeExSets.first.reps, 7);
+      expect(activeExSets.first.note, 'Heavy PR');
+
+      provider.cancelWorkout();
+    });
   });
 }
 
